@@ -1,6 +1,5 @@
 import { tabs } from "@/constants/data";
 import { colors, components } from '@/constants/theme';
-import type { TabIconProps } from "@/type";
 import { clsx } from "clsx";
 import { Tabs } from "expo-router";
 import { Image, View } from "react-native";
