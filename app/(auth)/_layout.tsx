@@ -1,6 +1,7 @@
 import { colors } from "@/constants/theme";
-import { useAuth } from "@clerk/expo";
-import { Redirect, Stack } from "expo-router";
+import { getSessionTaskRoute } from "@/lib/auth";
+import { useAuth, useSession } from "@clerk/expo";
+import { type Href, Redirect, Stack } from "expo-router";
 
 export const unstable_settings = {
     anchor: "sign-in",
@@ -8,9 +9,14 @@ export const unstable_settings = {
 
 export default function AuthLayout() {
     const { isLoaded, isSignedIn } = useAuth();
+    const { isLoaded: isSessionLoaded, session } = useSession();
 
-    if (!isLoaded) {
+    if (!isLoaded || !isSessionLoaded) {
         return null;
+    }
+
+    if (session?.status === "pending" && session.currentTask?.key) {
+        return <Redirect href={getSessionTaskRoute(session.currentTask.key) as Href} />;
     }
 
     if (isSignedIn) {

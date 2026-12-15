@@ -7,6 +7,7 @@ import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
 import {
     type AuthFieldErrors,
     extractSignInErrors,
+    getSessionTaskRoute,
     mapReturnedErrorToFields,
     normalizeEmail,
     normalizeVerificationCode,
@@ -19,7 +20,7 @@ import {
 } from "@/lib/auth";
 import { useSignIn } from "@clerk/expo";
 import * as Haptics from "expo-haptics";
-import { Link, useRouter } from "expo-router";
+import { type Href, Link, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 
@@ -87,11 +88,21 @@ export default function SignInScreen() {
         }
     };
 
+    const getResetEmailSafeIdentifier = (): string | undefined => {
+        const factor = signIn?.supportedFirstFactors?.find(
+            (item) => item.strategy === "reset_password_email_code"
+        );
+        return factor && "safeIdentifier" in factor && typeof factor.safeIdentifier === "string"
+            ? factor.safeIdentifier
+            : undefined;
+    };
+
     const finalizeSession = async () => {
         if (!signIn) return;
         const { error: finalizeError } = await signIn.finalize({
             navigate: ({ session }) => {
                 if (session?.currentTask) {
+                    router.replace(getSessionTaskRoute(session.currentTask.key) as Href);
                     return;
                 }
                 router.replace("/(tabs)");
@@ -277,6 +288,12 @@ export default function SignInScreen() {
         setIsSubmitting(true);
 
         try {
+            const isComplete = () => signIn.status === "complete";
+            if (isComplete()) {
+                await finalizeSession();
+                return;
+            }
+
             let verifyError: unknown = null;
 
             if (step === "mfa_email") {
@@ -302,7 +319,7 @@ export default function SignInScreen() {
                 return;
             }
 
-            if (signIn.status === "complete") {
+            if (isComplete()) {
                 await finalizeSession();
                 return;
             }
@@ -357,9 +374,16 @@ export default function SignInScreen() {
             }
 
             setResendCooldown(RESEND_COOLDOWN_SECONDS);
+            const resetSafeId = step === "reset_verify" ? getResetEmailSafeIdentifier() : undefined;
+            const resendMessage =
+                step === "reset_verify"
+                    ? resetSafeId
+                        ? `We sent a fresh 6-digit code to ${resetSafeId}.`
+                        : "We sent a fresh 6-digit reset code to your account email."
+                    : `We sent a fresh 6-digit code to ${normalizeEmail(email)}.`;
             setBanner({
                 variant: "success",
-                message: `We sent a fresh 6-digit code to ${normalizeEmail(email)}.`,
+                message: resendMessage,
             });
             triggerFeedback("success");
         } catch (err) {
@@ -433,9 +457,12 @@ export default function SignInScreen() {
 
             setCode("");
             setResendCooldown(RESEND_COOLDOWN_SECONDS);
+            const resetSafeId = getResetEmailSafeIdentifier();
             setBanner({
                 variant: "info",
-                message: "Enter the 6-digit reset code we just emailed you.",
+                message: resetSafeId
+                    ? `Enter the 6-digit reset code sent to ${resetSafeId}.`
+                    : "Enter the 6-digit reset code sent to your account email.",
             });
             setStep("reset_verify");
             triggerFeedback("success");
@@ -703,11 +730,12 @@ export default function SignInScreen() {
     }
 
     if (step === "reset_verify") {
+        const resetSafeId = getResetEmailSafeIdentifier();
         return (
             <AuthShell
                 title="Enter reset code"
                 subtitle="Confirm your email with the 6-digit recovery code we sent"
-                emailPill={normalizeEmail(email)}
+                emailPill={resetSafeId}
             >
                 <View className="auth-form">
                     {fieldErrors.form ? (
@@ -764,11 +792,12 @@ export default function SignInScreen() {
     }
 
     if (step === "reset_password") {
+        const resetSafeId = getResetEmailSafeIdentifier();
         return (
             <AuthShell
                 title="Set new password"
                 subtitle="Choose a strong new password to protect your Recurly account"
-                emailPill={normalizeEmail(email)}
+                emailPill={resetSafeId}
             >
                 <View className="auth-form">
                     {fieldErrors.form ? (

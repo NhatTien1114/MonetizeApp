@@ -8,6 +8,21 @@ export const MIN_PASSWORD_LENGTH = 8;
 export const VERIFICATION_CODE_LENGTH = 6;
 export const RESEND_COOLDOWN_SECONDS = 30;
 
+export const SESSION_TASK_URLS = {
+    "reset-password": "/session-tasks/reset-password",
+    "choose-organization": "/session-tasks/choose-organization",
+    "setup-mfa": "/session-tasks/setup-mfa",
+} as const;
+
+export type SessionTaskKey = keyof typeof SESSION_TASK_URLS;
+
+export function getSessionTaskRoute(taskKey?: string | null): string {
+    if (taskKey && taskKey in SESSION_TASK_URLS) {
+        return SESSION_TASK_URLS[taskKey as SessionTaskKey];
+    }
+    return SESSION_TASK_URLS["reset-password"];
+}
+
 export type PasswordStrengthLevel = "empty" | "weak" | "fair" | "good" | "strong";
 
 export interface PasswordStrength {

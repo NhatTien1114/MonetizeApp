@@ -80,7 +80,6 @@ export function CodeInput({
                     keyboardType="number-pad"
                     textContentType="oneTimeCode"
                     autoComplete="one-time-code"
-                    maxLength={VERIFICATION_CODE_LENGTH}
                     caretHidden
                     accessibilityLabel={label}
                     onFocus={() => setFocused(true)}

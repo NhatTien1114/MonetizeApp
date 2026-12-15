@@ -7,6 +7,7 @@ import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
 import {
     type AuthFieldErrors,
     extractSignUpErrors,
+    getSessionTaskRoute,
     mapReturnedErrorToFields,
     normalizeEmail,
     normalizeVerificationCode,
@@ -18,7 +19,7 @@ import {
 } from "@/lib/auth";
 import { useSignUp } from "@clerk/expo";
 import * as Haptics from "expo-haptics";
-import { Link, useRouter } from "expo-router";
+import { type Href, Link, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 
@@ -82,6 +83,7 @@ export default function SignUpScreen() {
         const { error: finalizeError } = await signUp.finalize({
             navigate: ({ session }) => {
                 if (session?.currentTask) {
+                    router.replace(getSessionTaskRoute(session.currentTask.key) as Href);
                     return;
                 }
                 router.replace("/(tabs)");
@@ -210,6 +212,12 @@ export default function SignUpScreen() {
         setIsSubmitting(true);
 
         try {
+            const isComplete = () => signUp.status === "complete";
+            if (isComplete()) {
+                await finalizeSession();
+                return;
+            }
+
             const { error } = await signUp.verifications.verifyEmailCode({
                 code: digits,
             });
@@ -226,7 +234,7 @@ export default function SignUpScreen() {
                 return;
             }
 
-            if (signUp.status === "complete") {
+            if (isComplete()) {
                 await finalizeSession();
                 return;
             }

@@ -20,7 +20,7 @@ export function AuthShell({
     subtitle,
     emailPill,
     children,
-    trustCopy = "Protected with encrypted session storage",
+    trustCopy = Platform.OS === "web" ? undefined : "Protected with encrypted session storage",
 }: AuthShellProps) {
     return (
         <SafeAreaView className="auth-safe-area" edges={["top", "bottom"]}>

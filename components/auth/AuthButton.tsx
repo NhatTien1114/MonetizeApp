@@ -69,7 +69,7 @@ export function AuthButton({
                 isDisabled && "auth-button-disabled"
             )}
         >
-            {loading ? <ActivityIndicator size="small" color="#ffffff" /> : null}
+            {loading ? <ActivityIndicator size="small" color={colors.primary} /> : null}
             <Text className="auth-button-text">
                 {loading && loadingLabel ? loadingLabel : label}
             </Text>

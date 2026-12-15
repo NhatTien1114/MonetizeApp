@@ -12,6 +12,7 @@ import {
     ActivityIndicator,
     Alert,
     Image,
+    Platform,
     Pressable,
     ScrollView,
     Text,
@@ -63,6 +64,17 @@ export default function SettingsScreen() {
     };
 
     const handleSignOutPress = () => {
+        if (Platform.OS === "web") {
+            const confirmed =
+                typeof window !== "undefined" && typeof window.confirm === "function"
+                    ? window.confirm("Are you sure you want to sign out of your Recurly account?")
+                    : false;
+            if (confirmed) {
+                void performSignOut();
+            }
+            return;
+        }
+
         Alert.alert(
             "Sign out",
             "Are you sure you want to sign out of your Recurly account?",
