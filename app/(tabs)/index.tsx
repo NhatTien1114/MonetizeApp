@@ -5,6 +5,7 @@ import { HOME_BALANCE, HOME_SUBSCRIPTIONS, HOME_USER, UPCOMING_SUBSCRIPTIONS } f
 import { icons } from "@/constants/icons";
 import images from "@/constants/image";
 import { formatCurrency } from "@/lib/utils";
+import { useUser } from "@clerk/expo";
 import dayjs from "dayjs";
 import { styled } from "nativewind";
 import { useState } from "react";
@@ -14,8 +15,16 @@ import { SafeAreaView as NativeSafeAreaView } from "react-native-safe-area-conte
 const SafeAreaView = styled(NativeSafeAreaView);
 
 export default function App() {
-
+  const { user } = useUser();
   const [expandedSubscriptionId, setExpandedSubscriptionId] = useState<string | null>(null);
+
+  const displayName =
+    user?.fullName?.trim() ||
+    user?.firstName?.trim() ||
+    user?.primaryEmailAddress?.emailAddress?.split("@")[0] ||
+    HOME_USER.name;
+  const avatarSource = user?.hasImage && user.imageUrl ? { uri: user.imageUrl } : images.avatar;
+
   return (
     <SafeAreaView className="flex-1 bg-background p-5">
       <FlatList
@@ -23,8 +32,10 @@ export default function App() {
           <>
             <View className="home-header">
               <View className="home-user">
-                <Image source={images.avatar} className="home-avatar" />
-                <Text className="home-user-name">{HOME_USER.name}</Text>
+                <Image source={avatarSource} className="home-avatar" />
+                <Text className="home-user-name" numberOfLines={1}>
+                  {displayName}
+                </Text>
               </View>
 
               <Image source={icons.add} className="home-add-icon" />
