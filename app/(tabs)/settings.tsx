@@ -1,14 +1,165 @@
+import { AuthBanner } from "@/components/auth/AuthBanner";
+import { colors } from "@/constants/theme";
+import { extractErrorMessage } from "@/lib/auth";
+import { useClerk, useUser } from "@clerk/expo";
+import { Ionicons } from "@expo/vector-icons";
+import { clsx } from "clsx";
+import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
 import { styled } from "nativewind";
-import { Text } from 'react-native';
+import { useState } from "react";
+import {
+    ActivityIndicator,
+    Alert,
+    Image,
+    Pressable,
+    ScrollView,
+    Text,
+    View,
+} from "react-native";
 import { SafeAreaView as NativeSafeAreaView } from "react-native-safe-area-context";
 
 const SafeAreaView = styled(NativeSafeAreaView);
-const Settings = () => {
-    return (
-        <SafeAreaView className="bg-background p-5 flex-1">
-            <Text>first</Text>
-        </SafeAreaView>
-    )
-}
 
-export default Settings
+export default function SettingsScreen() {
+    const router = useRouter();
+    const { signOut } = useClerk();
+    const { user } = useUser();
+
+    const [isSigningOut, setIsSigningOut] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    const email = user?.primaryEmailAddress?.emailAddress ?? "";
+    const displayName =
+        user?.fullName?.trim() ||
+        user?.firstName?.trim() ||
+        email.split("@")[0] ||
+        "Recurly Member";
+    const isVerified = user?.primaryEmailAddress?.verification?.status === "verified";
+    const initials = displayName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? "")
+        .join("") || "R";
+
+    const performSignOut = async () => {
+        if (isSigningOut) return;
+        setErrorMessage(null);
+        setIsSigningOut(true);
+
+        try {
+            await signOut();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            router.replace("/(auth)/sign-in");
+        } catch (err) {
+            setErrorMessage(
+                extractErrorMessage(err, "Unable to sign out right now. Please try again.")
+            );
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+        } finally {
+            setIsSigningOut(false);
+        }
+    };
+
+    const handleSignOutPress = () => {
+        Alert.alert(
+            "Sign out",
+            "Are you sure you want to sign out of your Recurly account?",
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Sign out",
+                    style: "destructive",
+                    onPress: () => {
+                        void performSignOut();
+                    },
+                },
+            ]
+        );
+    };
+
+    return (
+        <SafeAreaView className="flex-1 bg-background">
+            <ScrollView
+                className="flex-1"
+                contentContainerClassName="px-5 pb-30 pt-5"
+                showsVerticalScrollIndicator={false}
+            >
+                <View className="settings-header">
+                    <Text className="settings-title">Settings</Text>
+                    <Text className="settings-subtitle">
+                        Manage your Recurly account and session
+                    </Text>
+                </View>
+
+                <View className="settings-card">
+                    <View className="settings-profile-row">
+                        {user?.hasImage && user.imageUrl ? (
+                            <Image
+                                source={{ uri: user.imageUrl }}
+                                className="settings-avatar-img"
+                            />
+                        ) : (
+                            <View className="settings-avatar">
+                                <Text className="settings-avatar-initials">{initials}</Text>
+                            </View>
+                        )}
+
+                        <View className="min-w-0 flex-1">
+                            <Text className="settings-name" numberOfLines={1}>
+                                {displayName}
+                            </Text>
+                            {email ? (
+                                <Text className="settings-email" numberOfLines={1}>
+                                    {email}
+                                </Text>
+                            ) : null}
+
+                            {isVerified ? (
+                                <View className="settings-badge">
+                                    <Ionicons
+                                        name="checkmark-circle"
+                                        size={14}
+                                        color={colors.primary}
+                                    />
+                                    <Text className="settings-badge-text">Verified email</Text>
+                                </View>
+                            ) : null}
+                        </View>
+                    </View>
+
+                    {errorMessage ? (
+                        <View className="mt-4">
+                            <AuthBanner variant="error" message={errorMessage} />
+                        </View>
+                    ) : null}
+
+                    <Pressable
+                        onPress={handleSignOutPress}
+                        disabled={isSigningOut}
+                        accessibilityRole="button"
+                        accessibilityLabel="Sign out"
+                        className={clsx(
+                            "settings-signout-button",
+                            isSigningOut && "opacity-60"
+                        )}
+                    >
+                        {isSigningOut ? (
+                            <ActivityIndicator size="small" color={colors.background} />
+                        ) : (
+                            <Ionicons
+                                name="log-out-outline"
+                                size={18}
+                                color={colors.background}
+                            />
+                        )}
+                        <Text className="settings-signout-text">
+                            {isSigningOut ? "Signing out..." : "Sign out"}
+                        </Text>
+                    </Pressable>
+                </View>
+            </ScrollView>
+        </SafeAreaView>
+    );
+}
