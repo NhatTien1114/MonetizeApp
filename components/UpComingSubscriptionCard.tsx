@@ -1,21 +1,42 @@
-import { formatCurrency } from '@/lib/utils'
-import { Image, Text, View } from 'react-native'
-const UpComingSubscriptionCard = ({ icon, name, price, currency, daysLeft }: UpcomingSubscription) => {
+import { formatCurrency } from "@/lib/utils";
+import { Image, Pressable, Text, View } from "react-native";
+
+const UpComingSubscriptionCard = ({
+    icon,
+    name,
+    price,
+    currency,
+    daysLeft,
+    onPress,
+}: UpcomingSubscription) => {
     return (
-        <View className="upcoming-card">
+        <Pressable
+            onPress={onPress}
+            disabled={!onPress}
+            className="upcoming-card"
+            accessibilityRole={onPress ? "button" : undefined}
+        >
             <View className="upcoming-row">
                 <Image source={icon} className="upcoming-icon" />
-                <View>
-                    <Text className="upcoming-price">{formatCurrency(price, currency)}</Text>
+                <View className="min-w-0 flex-1">
+                    <Text className="upcoming-price" numberOfLines={1}>
+                        {formatCurrency(price, currency)}
+                    </Text>
                     <Text className="upcoming-meta" numberOfLines={1}>
-                        {daysLeft > 1 ? `${daysLeft} days left` : 'Last day'}
+                        {daysLeft > 1
+                            ? `${daysLeft} days left`
+                            : daysLeft === 1
+                                ? "Tomorrow"
+                                : "Due today"}
                     </Text>
                 </View>
             </View>
 
-            <Text className="upcoming-name" numberOfLines={1}>{name}</Text>
-        </View>
-    )
-}
+            <Text className="upcoming-name" numberOfLines={1}>
+                {name}
+            </Text>
+        </Pressable>
+    );
+};
 
-export default UpComingSubscriptionCard
+export default UpComingSubscriptionCard;
