@@ -18,7 +18,7 @@ import {
 } from "@/lib/utils";
 import { clsx } from "clsx";
 import * as Haptics from "expo-haptics";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     Image,
     KeyboardAvoidingView,
@@ -67,23 +67,37 @@ export function SubscriptionFormModal({
     const [formError, setFormError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const initializedDraftKeyRef = useRef<string | null>(null);
+    const initialSubscriptionRef = useRef(initialSubscription);
+    initialSubscriptionRef.current = initialSubscription;
+    const subscriptionId = initialSubscription?.id ?? "__new__";
+
     useEffect(() => {
-        if (!visible) return;
+        if (!visible) {
+            initializedDraftKeyRef.current = null;
+            return;
+        }
+        if (initializedDraftKeyRef.current === subscriptionId) {
+            return;
+        }
+        initializedDraftKeyRef.current = subscriptionId;
+
+        const seed = initialSubscriptionRef.current;
         setNameError(undefined);
         setPriceError(undefined);
         setFormError(null);
 
-        if (initialSubscription) {
-            setIconKey(initialSubscription.icon || "spotify");
-            setName(initialSubscription.name || "");
-            setPlan(initialSubscription.plan || "");
-            setPriceText(String(initialSubscription.price ?? ""));
-            setCurrency(initialSubscription.currency || "đ");
-            setBilling(initialSubscription.billing || "Monthly");
-            setCategory(initialSubscription.category || "Other");
-            setPaymentMethod(initialSubscription.paymentMethod || "");
-            setColor(initialSubscription.color || SUBSCRIPTION_COLORS[0]);
-            setStatus(initialSubscription.status || "active");
+        if (seed) {
+            setIconKey(seed.icon || "spotify");
+            setName(seed.name || "");
+            setPlan(seed.plan || "");
+            setPriceText(String(seed.price ?? ""));
+            setCurrency(seed.currency || "đ");
+            setBilling(seed.billing || "Monthly");
+            setCategory(seed.category || "Other");
+            setPaymentMethod(seed.paymentMethod || "");
+            setColor(seed.color || SUBSCRIPTION_COLORS[0]);
+            setStatus(seed.status || "active");
         } else {
             setIconKey("spotify");
             setName("");
@@ -96,7 +110,12 @@ export function SubscriptionFormModal({
             setColor(SUBSCRIPTION_COLORS[0]);
             setStatus("active");
         }
-    }, [visible, initialSubscription]);
+    }, [visible, subscriptionId]);
+
+    const handleDismiss = () => {
+        if (isSubmitting) return;
+        onClose();
+    };
 
     const handleSave = async () => {
         if (isSubmitting) return;
@@ -170,13 +189,17 @@ export function SubscriptionFormModal({
             visible={visible}
             transparent
             animationType="slide"
-            onRequestClose={onClose}
+            onRequestClose={handleDismiss}
         >
             <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
                 className="modal-overlay"
             >
-                <Pressable className="flex-1" onPress={onClose} />
+                <Pressable
+                    className="flex-1"
+                    onPress={handleDismiss}
+                    disabled={isSubmitting}
+                />
 
                 <View className="modal-container">
                     <View className="modal-header">
@@ -184,7 +207,7 @@ export function SubscriptionFormModal({
                             {isEditMode ? "Edit Subscription" : "Add Subscription"}
                         </Text>
                         <Pressable
-                            onPress={onClose}
+                            onPress={handleDismiss}
                             disabled={isSubmitting}
                             className="modal-close"
                             accessibilityRole="button"

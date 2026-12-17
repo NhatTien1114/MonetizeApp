@@ -25,6 +25,7 @@ import {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from "react";
 
@@ -63,10 +64,21 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
     const hasPendingTask = session?.status === "pending" && Boolean(session.currentTask);
     const canFetch = Boolean(isLoaded && isSignedIn && userId && !hasPendingTask);
+    const activeUserId = canFetch ? userId ?? null : null;
+
+    const activeUserIdRef = useRef<string | null>(activeUserId);
+    const refreshGenerationRef = useRef(0);
+    activeUserIdRef.current = activeUserId;
 
     const refreshAll = useCallback(
         async (options?: { silent?: boolean }) => {
-            if (!canFetch) return;
+            if (!canFetch || !userId) return;
+
+            const ownerUserId = userId;
+            const generation = ++refreshGenerationRef.current;
+            const isCurrent = () =>
+                refreshGenerationRef.current === generation &&
+                activeUserIdRef.current === ownerUserId;
 
             if (options?.silent) {
                 setIsRefreshing(true);
@@ -81,31 +93,37 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
                     fetchUpcomingSubscriptions(getToken, 30),
                     fetchSubscriptionSummary(getToken),
                 ]);
+                if (!isCurrent()) return;
                 setSubscriptions(allSubs);
                 setUpcoming(upcomingSubs);
                 setSummary(summaryData);
             } catch (err) {
+                if (!isCurrent()) return;
                 const message =
                     err instanceof ApiError
                         ? err.message
                         : "Unable to load your subscriptions right now.";
                 setError(message);
             } finally {
-                setIsLoading(false);
-                setIsRefreshing(false);
+                if (isCurrent()) {
+                    setIsLoading(false);
+                    setIsRefreshing(false);
+                }
             }
         },
-        [canFetch, getToken]
+        [canFetch, userId, getToken]
     );
 
     useEffect(() => {
-        if (!canFetch) {
-            setSubscriptions([]);
-            setUpcoming([]);
-            setSummary(null);
-            setError(null);
-            setIsLoading(false);
-            setIsRefreshing(false);
+        refreshGenerationRef.current += 1;
+        setSubscriptions([]);
+        setUpcoming([]);
+        setSummary(null);
+        setError(null);
+        setIsLoading(false);
+        setIsRefreshing(false);
+
+        if (!canFetch || !userId) {
             return;
         }
         void refreshAll();
@@ -127,8 +145,12 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
     const createSubscription = useCallback(
         async (payload: SubscriptionCreatePayload) => {
+            const ownerUserId = activeUserIdRef.current;
             const created = await createSubscriptionApi(getToken, payload);
-            await refreshAll({ silent: true });
+            if (ownerUserId && activeUserIdRef.current === ownerUserId) {
+                setSubscriptions((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+                await refreshAll({ silent: true });
+            }
             return created;
         },
         [getToken, refreshAll]
@@ -136,8 +158,14 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
     const updateSubscription = useCallback(
         async (id: string, payload: SubscriptionUpdatePayload) => {
+            const ownerUserId = activeUserIdRef.current;
             const updated = await updateSubscriptionApi(getToken, id, payload);
-            await refreshAll({ silent: true });
+            if (ownerUserId && activeUserIdRef.current === ownerUserId) {
+                setSubscriptions((prev) =>
+                    prev.map((item) => (item.id === updated.id ? updated : item))
+                );
+                await refreshAll({ silent: true });
+            }
             return updated;
         },
         [getToken, refreshAll]
@@ -145,8 +173,14 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
     const updateStatus = useCallback(
         async (id: string, status: SubscriptionStatus) => {
+            const ownerUserId = activeUserIdRef.current;
             const updated = await updateSubscriptionStatusApi(getToken, id, status);
-            await refreshAll({ silent: true });
+            if (ownerUserId && activeUserIdRef.current === ownerUserId) {
+                setSubscriptions((prev) =>
+                    prev.map((item) => (item.id === updated.id ? updated : item))
+                );
+                await refreshAll({ silent: true });
+            }
             return updated;
         },
         [getToken, refreshAll]
@@ -154,8 +188,14 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
     const cancelSubscription = useCallback(
         async (id: string) => {
+            const ownerUserId = activeUserIdRef.current;
             const updated = await cancelSubscriptionApi(getToken, id);
-            await refreshAll({ silent: true });
+            if (ownerUserId && activeUserIdRef.current === ownerUserId) {
+                setSubscriptions((prev) =>
+                    prev.map((item) => (item.id === updated.id ? updated : item))
+                );
+                await refreshAll({ silent: true });
+            }
             return updated;
         },
         [getToken, refreshAll]
@@ -163,8 +203,13 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
     const deleteSubscription = useCallback(
         async (id: string) => {
+            const ownerUserId = activeUserIdRef.current;
             await deleteSubscriptionApi(getToken, id);
-            await refreshAll({ silent: true });
+            if (ownerUserId && activeUserIdRef.current === ownerUserId) {
+                setSubscriptions((prev) => prev.filter((item) => item.id !== id));
+                setUpcoming((prev) => prev.filter((item) => item.id !== id));
+                await refreshAll({ silent: true });
+            }
         },
         [getToken, refreshAll]
     );

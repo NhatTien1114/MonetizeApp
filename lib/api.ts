@@ -145,10 +145,39 @@ function extractHostFromUri(uri?: string | null): string | null {
     return host || null;
 }
 
+const PRIVATE_DEV_HOST_PATTERNS = [
+    /^localhost$/i,
+    /^127\.0\.0\.1$/,
+    /^10\.0\.2\.2$/,
+    /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/,
+    /^192\.168\.\d{1,3}\.\d{1,3}$/,
+    /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/,
+];
+
+function isLocalDevHttpUrl(url: string): boolean {
+    if (!__DEV__ || !/^http:\/\//i.test(url)) {
+        return false;
+    }
+    const host = extractHostFromUri(url);
+    if (!host) return false;
+    return PRIVATE_DEV_HOST_PATTERNS.some((pattern) => pattern.test(host));
+}
+
+export function isAllowedApiBaseUrl(url: string): boolean {
+    if (/^https:\/\//i.test(url)) {
+        return true;
+    }
+    return isLocalDevHttpUrl(url);
+}
+
 export function resolveApiBaseUrl(): string {
     const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
     if (configured) {
         return configured.replace(/\/+$/, "");
+    }
+
+    if (!__DEV__) {
+        return "";
     }
 
     if (Platform.OS === "web") {
@@ -200,6 +229,20 @@ interface RequestOptions {
 async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const { method = "GET", body, requiresAuth = true, getToken } = options;
 
+    if (!API_BASE_URL) {
+        throw new ApiError(
+            "Backend API URL is not configured. Set EXPO_PUBLIC_API_URL to an HTTPS endpoint.",
+            0
+        );
+    }
+
+    if (requiresAuth && !isAllowedApiBaseUrl(API_BASE_URL)) {
+        throw new ApiError(
+            "Refusing to send authentication credentials over an insecure URL. Configure an HTTPS EXPO_PUBLIC_API_URL.",
+            0
+        );
+    }
+
     const headers: Record<string, string> = {
         Accept: "application/json",
     };
@@ -226,6 +269,7 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     let response: Response;
+    let text = "";
     try {
         response = await fetch(`${API_BASE_URL}${path}`, {
             method,
@@ -233,6 +277,12 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
             body: body !== undefined ? JSON.stringify(body) : undefined,
             signal: controller.signal,
         });
+
+        if (response.status === 204) {
+            return undefined as T;
+        }
+
+        text = await response.text();
     } catch (error) {
         const isAbort = error instanceof Error && error.name === "AbortError";
         throw new ApiError(
@@ -245,11 +295,6 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
         clearTimeout(timeoutId);
     }
 
-    if (response.status === 204) {
-        return undefined as T;
-    }
-
-    const text = await response.text();
     let parsed: unknown = null;
     if (text) {
         try {

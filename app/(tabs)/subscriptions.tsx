@@ -17,7 +17,7 @@ import { clsx } from "clsx";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { styled } from "nativewind";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -54,6 +54,8 @@ export default function SubscriptionsScreen() {
     const router = useRouter();
     const {
         subscriptions: allSubscriptions,
+        isLoading: isProviderLoading,
+        error: providerError,
         querySubscriptions,
         createSubscription,
         cancelSubscription,
@@ -73,6 +75,8 @@ export default function SubscriptionsScreen() {
     const [cancellingId, setCancellingId] = useState<string | null>(null);
     const [isAddModalVisible, setIsAddModalVisible] = useState(false);
 
+    const requestIdRef = useRef(0);
+
     useEffect(() => {
         const timer = setTimeout(() => {
             setDebouncedSearch(searchText.trim());
@@ -84,9 +88,15 @@ export default function SubscriptionsScreen() {
 
     const loadFiltered = useCallback(
         async (silent = false) => {
+            const requestId = ++requestIdRef.current;
+
             if (!hasActiveFilter) {
                 setItems(allSubscriptions);
                 setError(null);
+                setIsFiltering(false);
+                if (!silent) {
+                    setIsRefreshing(false);
+                }
                 return;
             }
 
@@ -103,16 +113,20 @@ export default function SubscriptionsScreen() {
                     billing: billingFilter,
                     search: debouncedSearch || undefined,
                 });
+                if (requestIdRef.current !== requestId) return;
                 setItems(data);
             } catch (err) {
+                if (requestIdRef.current !== requestId) return;
                 setError(
                     err instanceof ApiError
                         ? err.message
                         : "Unable to filter subscriptions right now."
                 );
             } finally {
-                setIsFiltering(false);
-                setIsRefreshing(false);
+                if (requestIdRef.current === requestId) {
+                    setIsFiltering(false);
+                    setIsRefreshing(false);
+                }
             }
         },
         [
@@ -128,6 +142,9 @@ export default function SubscriptionsScreen() {
     useEffect(() => {
         void loadFiltered();
     }, [loadFiltered]);
+
+    const combinedError = error ?? providerError;
+    const isListLoading = hasActiveFilter ? isFiltering : isProviderLoading;
 
     const handleRefresh = async () => {
         setIsRefreshing(true);
@@ -301,7 +318,19 @@ export default function SubscriptionsScreen() {
                             })}
                         </ScrollView>
 
-                        {error ? <AuthBanner variant="error" message={error} /> : null}
+                        {combinedError ? (
+                            <View className="gap-2">
+                                <AuthBanner variant="error" message={combinedError} />
+                                <Pressable
+                                    onPress={() => void handleRefresh()}
+                                    className="auth-secondary-button"
+                                >
+                                    <Text className="auth-secondary-button-text">
+                                        Retry connection
+                                    </Text>
+                                </Pressable>
+                            </View>
+                        ) : null}
                     </View>
                 }
                 data={items}
@@ -346,11 +375,11 @@ export default function SubscriptionsScreen() {
                     />
                 }
                 ListEmptyComponent={
-                    isFiltering ? (
+                    isListLoading ? (
                         <View className="items-center py-10">
                             <ActivityIndicator size="small" color={colors.accent} />
                         </View>
-                    ) : (
+                    ) : combinedError ? undefined : (
                         <View className="items-center rounded-3xl border border-border bg-card p-6">
                             <Text className="text-base font-sans-bold text-primary">
                                 {hasActiveFilter

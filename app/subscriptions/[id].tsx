@@ -19,7 +19,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { styled } from "nativewind";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -54,30 +54,46 @@ export default function SubscriptionDetailsScreen() {
     const [error, setError] = useState<string | null>(null);
     const [isEditVisible, setIsEditVisible] = useState(false);
 
+    const requestVersionRef = useRef(0);
+
     const loadDetail = useCallback(async () => {
         if (!id) return;
+        const version = ++requestVersionRef.current;
         setError(null);
         setIsLoading(true);
         try {
             const fresh = await getById(id);
+            if (requestVersionRef.current !== version) return;
             setSubscription(fresh);
         } catch (err) {
+            if (requestVersionRef.current !== version) return;
+            if (
+                err instanceof ApiError &&
+                (err.status === 401 || err.status === 403 || err.status === 404)
+            ) {
+                setSubscription(null);
+            }
             setError(
                 err instanceof ApiError
                     ? err.message
                     : "Unable to load subscription details."
             );
         } finally {
-            setIsLoading(false);
+            if (requestVersionRef.current === version) {
+                setIsLoading(false);
+            }
         }
     }, [id, getById]);
 
     useEffect(() => {
+        setSubscription(cached);
         void loadDetail();
-    }, [loadDetail]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id, loadDetail]);
 
     const handleStatusChange = async (nextStatus: SubscriptionStatus) => {
-        if (!subscription || isBusy) return;
+        if (!subscription || isBusy || isLoading) return;
+        requestVersionRef.current += 1;
         setError(null);
         setIsBusy(true);
         try {
@@ -100,7 +116,8 @@ export default function SubscriptionDetailsScreen() {
     };
 
     const performDelete = async () => {
-        if (!subscription || isBusy) return;
+        if (!subscription || isBusy || isLoading) return;
+        requestVersionRef.current += 1;
         setError(null);
         setIsBusy(true);
         try {
@@ -170,7 +187,7 @@ export default function SubscriptionDetailsScreen() {
                     {subscription ? (
                         <Pressable
                             onPress={() => setIsEditVisible(true)}
-                            disabled={isBusy}
+                            disabled={isBusy || isLoading}
                             accessibilityRole="button"
                             className="rounded-full border border-border bg-card px-4 py-2"
                         >
@@ -277,6 +294,7 @@ export default function SubscriptionDetailsScreen() {
                                     loadingLabel="Pausing..."
                                     onPress={() => void handleStatusChange("paused")}
                                     loading={isBusy}
+                                    disabled={isLoading}
                                 />
                             ) : (
                                 <AuthButton
@@ -284,13 +302,14 @@ export default function SubscriptionDetailsScreen() {
                                     loadingLabel="Resuming..."
                                     onPress={() => void handleStatusChange("active")}
                                     loading={isBusy}
+                                    disabled={isLoading}
                                 />
                             )}
 
                             {subscription.status !== "cancelled" ? (
                                 <Pressable
                                     onPress={() => void handleStatusChange("cancelled")}
-                                    disabled={isBusy}
+                                    disabled={isBusy || isLoading}
                                     accessibilityRole="button"
                                     className="sub-cancel mt-0"
                                 >
@@ -302,7 +321,7 @@ export default function SubscriptionDetailsScreen() {
                                 variant="ghost"
                                 label="Delete subscription permanently"
                                 onPress={handleDeletePress}
-                                disabled={isBusy}
+                                disabled={isBusy || isLoading}
                             />
                         </View>
                     </View>
@@ -315,6 +334,7 @@ export default function SubscriptionDetailsScreen() {
                 onClose={() => setIsEditVisible(false)}
                 onSubmit={async (payload) => {
                     if (!subscription) return;
+                    requestVersionRef.current += 1;
                     const updated = await updateSubscription(
                         subscription.id,
                         payload as SubscriptionUpdatePayload
