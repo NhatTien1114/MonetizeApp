@@ -1,12 +1,62 @@
+import { icons, type IconKey } from "@/constants/icons";
 import dayjs from "dayjs";
+import type { ImageSourcePropType } from "react-native";
+
+export const SERVICE_ICON_KEYS: IconKey[] = [
+    "spotify",
+    "notion",
+    "figma",
+    "adobe",
+    "github",
+    "claude",
+    "canva",
+    "openai",
+    "dropbox",
+    "medium",
+];
+
+export const SUBSCRIPTION_CATEGORIES = [
+    "Design",
+    "Developer Tools",
+    "AI Tools",
+    "Entertainment",
+    "Productivity",
+    "Cloud",
+    "Other",
+] as const;
+
+export const SUBSCRIPTION_COLORS = [
+    "#f5c542",
+    "#e8def8",
+    "#b8d4e3",
+    "#b8e8d0",
+    "#fde2d8",
+    "#fff8e7",
+] as const;
+
+export const resolveSubscriptionIcon = (iconKey?: string | null): ImageSourcePropType => {
+    if (!iconKey) return icons.wallet;
+    const normalized = iconKey.trim().toLowerCase() as IconKey;
+    if (normalized in icons) {
+        return icons[normalized];
+    }
+    return icons.wallet;
+};
 
 export const formatCurrency = (value: number, currency = "VND"): string => {
-    const digits = 0;
+    const normalizedCurrency = currency?.trim() || "VND";
+    const isVnd =
+        normalizedCurrency === "VND" ||
+        normalizedCurrency === "đ" ||
+        normalizedCurrency === "₫";
+    const isoCode = isVnd ? "VND" : normalizedCurrency.toUpperCase();
+    const digits = isVnd ? 0 : 2;
+    const locale = isVnd ? "vi-VN" : "en-US";
 
     try {
-        return new Intl.NumberFormat("vi-VN", {
+        return new Intl.NumberFormat(locale, {
             style: "currency",
-            currency,
+            currency: isoCode,
             minimumFractionDigits: digits,
             maximumFractionDigits: digits,
         }).format(value);
@@ -16,7 +66,7 @@ export const formatCurrency = (value: number, currency = "VND"): string => {
             .replace(".", ",")
             .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-        return `${formatted} ${currency === "VND" ? "₫" : currency}`;
+        return `${formatted} ${isVnd ? "₫" : normalizedCurrency}`;
     }
 };
 

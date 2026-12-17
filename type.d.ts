@@ -32,6 +32,7 @@ declare global {
         expanded: boolean;
         onPress: () => void;
         onCancelPress?: () => void;
+        onDetailsPress?: () => void;
         isCancelling?: boolean;
     }
 
@@ -42,6 +43,7 @@ declare global {
         price: number;
         currency?: string;
         daysLeft: number;
+        onPress?: () => void;
     }
 
     interface UpcomingSubscriptionCardProps
@@ -49,6 +51,8 @@ declare global {
 
     interface ListHeadingProps {
         title: string;
+        actionLabel?: string;
+        onActionPress?: () => void;
     }
 }
 

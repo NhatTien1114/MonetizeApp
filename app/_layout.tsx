@@ -1,5 +1,6 @@
 import "@/global.css";
 import { colors } from "@/constants/theme";
+import { SubscriptionsProvider } from "@/contexts/SubscriptionsContext";
 import { getSessionTaskRoute, SESSION_TASK_URLS } from "@/lib/auth";
 import { ClerkProvider, useAuth, useSession } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
@@ -155,11 +156,13 @@ export default function RootLayout() {
             tokenCache={tokenCache}
             taskUrls={SESSION_TASK_URLS}
         >
-            <RootNavigator
-                fontsLoaded={fontsLoaded}
-                fontError={fontError}
-                onRetryAuthInit={() => setAuthRetryKey((prev) => prev + 1)}
-            />
+            <SubscriptionsProvider>
+                <RootNavigator
+                    fontsLoaded={fontsLoaded}
+                    fontError={fontError}
+                    onRetryAuthInit={() => setAuthRetryKey((prev) => prev + 1)}
+                />
+            </SubscriptionsProvider>
         </ClerkProvider>
     );
 }
