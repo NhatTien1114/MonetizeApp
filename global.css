@@ -116,7 +116,7 @@
     }
 
     .upcoming-card {
-        @apply mr-4 w-44 rounded-2xl border border-black/10 bg-background p-4;
+        @apply mr-4 w-46 rounded-2xl border border-black/10 bg-background p-4;
     }
 
     .upcoming-row {
@@ -585,5 +585,69 @@
 
     .category-chip-text-active {
         @apply text-accent;
+    }
+
+    .topbar {
+        @apply mb-2 flex-row items-center justify-between;
+    }
+
+    .insights-circle-btn {
+        @apply size-12 items-center justify-center rounded-full border border-border bg-background;
+    }
+
+    .topbar-title {
+        @apply text-xl font-sans-bold text-primary;
+    }
+
+    .insights-chart-card {
+        @apply rounded-3xl bg-muted px-4 py-5;
+    }
+
+    .insights-expense-card {
+        @apply mt-5 flex-row items-center justify-between rounded-3xl border border-border bg-background px-5 py-4;
+    }
+
+    .insights-expense-title {
+        @apply text-lg font-sans-bold text-primary;
+    }
+
+    .insights-expense-date {
+        @apply mt-1 text-sm font-sans-medium text-muted-foreground;
+    }
+
+    .insights-expense-amount {
+        @apply text-lg font-sans-extrabold text-primary;
+    }
+
+    .insights-expense-meta {
+        @apply mt-1 text-sm font-sans-semibold text-primary/75;
+    }
+
+    .insights-history-card {
+        @apply flex-row items-center rounded-3xl px-4 py-4;
+    }
+
+    .insights-history-icon-box {
+        @apply size-14 items-center justify-center rounded-2xl bg-white/40;
+    }
+
+    .insights-history-icon {
+        @apply size-9 rounded-lg;
+    }
+
+    .insights-history-name {
+        @apply text-lg font-sans-bold text-primary;
+    }
+
+    .insights-history-date {
+        @apply mt-0.5 text-sm font-sans-medium text-primary/65;
+    }
+
+    .insights-history-price {
+        @apply text-lg font-sans-extrabold text-primary;
+    }
+
+    .insights-history-cycle {
+        @apply mt-0.5 text-xs font-sans-medium text-primary/65;
     }
 }

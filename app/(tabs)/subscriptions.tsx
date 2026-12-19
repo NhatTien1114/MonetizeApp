@@ -167,14 +167,14 @@ export default function SubscriptionsScreen() {
             if (hasActiveFilter) {
                 await loadFiltered(true);
             }
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
         } catch (err) {
             setError(
                 err instanceof ApiError
                     ? err.message
                     : "Unable to cancel this subscription right now."
             );
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => { });
         } finally {
             setCancellingId(null);
         }
@@ -210,9 +210,20 @@ export default function SubscriptionsScreen() {
             <FlatList
                 ListHeaderComponent={
                     <View className="mb-4 gap-4">
-                        <View className="flex-row items-center justify-between">
-                            <View className="flex-1 pr-3">
-                                <Text className="settings-title">Subscriptions</Text>
+                        <View className="topbar">
+                            <Pressable
+                                onPress={() => router.push("/(tabs)")}
+                                hitSlop={8}
+                                accessibilityRole="button"
+                                accessibilityLabel="Back to Home"
+                                className="insights-circle-btn"
+                            >
+                                <Ionicons name="chevron-back" size={20} color={colors.primary} />
+                            </Pressable>
+                            <View>
+                                <Text className="topbar-title">
+                                    Subscriptions
+                                </Text>
                                 <Text className="settings-subtitle">
                                     {items.length}{" "}
                                     {items.length === 1 ? "subscription" : "subscriptions"}

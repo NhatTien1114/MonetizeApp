@@ -1,11 +1,10 @@
 import { AuthBanner } from "@/components/auth/AuthBanner";
 import { colors } from "@/constants/theme";
 import {
-    API_BASE_URL,
     ApiError,
     type BackendUserResponse,
     checkBackendHealth,
-    fetchBackendCurrentUser,
+    fetchBackendCurrentUser
 } from "@/lib/api";
 import { extractErrorMessage } from "@/lib/auth";
 import { useAuth, useClerk, useUser } from "@clerk/expo";
@@ -90,13 +89,13 @@ export default function SettingsScreen() {
 
         try {
             await signOut();
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
             router.replace("/(auth)/sign-in");
         } catch (err) {
             setErrorMessage(
                 extractErrorMessage(err, "Unable to sign out right now. Please try again.")
             );
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => { });
         } finally {
             setIsSigningOut(false);
         }
@@ -137,11 +136,34 @@ export default function SettingsScreen() {
                 contentContainerClassName="px-5 pb-30 pt-5"
                 showsVerticalScrollIndicator={false}
             >
-                <View className="settings-header">
-                    <Text className="settings-title">Settings</Text>
-                    <Text className="settings-subtitle">
-                        Manage your Recurly account and backend connection
+                <View className="topbar">
+                    <Pressable
+                        onPress={() => router.push("/(tabs)")}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back to Home"
+                        className="insights-circle-btn"
+                    >
+                        <Ionicons name="chevron-back" size={20} color={colors.primary} />
+                    </Pressable>
+
+                    <Text className="topbar-title">
+                        Settings
                     </Text>
+
+                    <Pressable
+                        // onPress={() => setShowYearlyExpense((prev) => !prev)}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        // accessibilityLabel={
+                        //     showYearlyExpense
+                        //         ? "Switch to Monthly Insights"
+                        //         : "Switch to Yearly Insights"
+                        // }
+                        className="insights-circle-btn"
+                    >
+                        <Ionicons name="ellipsis-horizontal" size={20} color={colors.primary} />
+                    </Pressable>
                 </View>
 
                 <View className="settings-card">
@@ -207,65 +229,6 @@ export default function SettingsScreen() {
                         )}
                         <Text className="settings-signout-text">
                             {isSigningOut ? "Signing out..." : "Sign out"}
-                        </Text>
-                    </Pressable>
-                </View>
-
-                <View className="settings-card mt-5 gap-3">
-                    <View className="flex-row items-center justify-between">
-                        <Text className="text-base font-sans-bold text-primary">
-                            Server connection
-                        </Text>
-                        <View
-                            className={clsx(
-                                "rounded-full px-3 py-1",
-                                backendHealthy === true
-                                    ? "bg-subscription/45"
-                                    : backendHealthy === false
-                                        ? "bg-destructive/15"
-                                        : "bg-muted"
-                            )}
-                        >
-                            <Text
-                                className={clsx(
-                                    "text-xs font-sans-semibold",
-                                    backendHealthy === false ? "text-destructive" : "text-primary"
-                                )}
-                            >
-                                {isCheckingBackend
-                                    ? "Checking..."
-                                    : backendHealthy === true
-                                        ? "Connected"
-                                        : backendHealthy === false
-                                            ? "Disconnected"
-                                            : "Unknown"}
-                            </Text>
-                        </View>
-                    </View>
-
-                    <Text className="text-xs font-sans-medium text-muted-foreground">
-                        Endpoint: {API_BASE_URL}
-                    </Text>
-
-                    {backendUser ? (
-                        <Text className="text-xs font-sans-medium text-muted-foreground">
-                            Authenticated ID: {backendUser.userId}
-                        </Text>
-                    ) : null}
-
-                    {backendError ? <AuthBanner variant="error" message={backendError} /> : null}
-
-                    <Pressable
-                        onPress={() => void verifyBackendConnection()}
-                        disabled={isCheckingBackend}
-                        accessibilityRole="button"
-                        className="auth-secondary-button mt-1"
-                    >
-                        {isCheckingBackend ? (
-                            <ActivityIndicator size="small" color={colors.accent} />
-                        ) : null}
-                        <Text className="auth-secondary-button-text">
-                            {isCheckingBackend ? "Checking server..." : "Check connection"}
                         </Text>
                     </Pressable>
                 </View>
