@@ -1,10 +1,18 @@
 import { AuthBanner } from "@/components/auth/AuthBanner";
+import { InsightsBarChart, type WeekdaySpendPoint } from "@/components/InsightsBarChart";
+import ListHeading from "@/components/ListHeading";
 import { colors } from "@/constants/theme";
 import { useSubscriptions } from "@/contexts/SubscriptionsContext";
-import { formatCurrency, formatSubscriptionDateTime } from "@/lib/utils";
+import type { BillingCycle } from "@/lib/api";
+import { formatCurrency, resolveSubscriptionIcon } from "@/lib/utils";
+import { Ionicons } from "@expo/vector-icons";
+import dayjs from "dayjs";
+import { useRouter } from "expo-router";
 import { styled } from "nativewind";
+import { useMemo, useState } from "react";
 import {
     ActivityIndicator,
+    Image,
     Pressable,
     RefreshControl,
     ScrollView,
@@ -15,11 +23,98 @@ import { SafeAreaView as NativeSafeAreaView } from "react-native-safe-area-conte
 
 const SafeAreaView = styled(NativeSafeAreaView);
 
+const WEEKDAYS: { dayIndex: number; key: string; label: string }[] = [
+    { dayIndex: 1, key: "mon", label: "Mon" },
+    { dayIndex: 2, key: "tue", label: "Tue" },
+    { dayIndex: 3, key: "wed", label: "Wed" },
+    { dayIndex: 4, key: "thu", label: "Thu" },
+    { dayIndex: 5, key: "fri", label: "Fri" },
+    { dayIndex: 6, key: "sat", label: "Sat" },
+    { dayIndex: 0, key: "sun", label: "Sun" },
+];
+
+const HISTORY_FALLBACK_COLORS = ["#f5c542", "#8fd1bd", "#e8def8", "#b8d4e3"] as const;
+
+function formatBillingCadence(billing: BillingCycle): string {
+    switch (billing) {
+        case "Weekly":
+            return "per week";
+        case "Monthly":
+            return "per month";
+        case "Quarterly":
+            return "per quarter";
+        case "Yearly":
+            return "per year";
+        default:
+            return "per cycle";
+    }
+}
+
 export default function InsightsScreen() {
-    const { summary, upcoming, isLoading, isRefreshing, error, refreshAll } =
+    const router = useRouter();
+    const { subscriptions, upcoming, summary, isLoading, isRefreshing, error, refreshAll } =
         useSubscriptions();
+    const [showYearlyExpense, setShowYearlyExpense] = useState(false);
 
     const currency = summary?.currency ?? "đ";
+
+    const chartData = useMemo<WeekdaySpendPoint[]>(() => {
+        const totals = new Map<number, { amount: number; count: number }>();
+        WEEKDAYS.forEach(({ dayIndex }) => totals.set(dayIndex, { amount: 0, count: 0 }));
+
+        const sourceItems =
+            upcoming.length > 0
+                ? upcoming.map((item) => ({
+                    renewalDate: item.renewalDate,
+                    price: item.price,
+                }))
+                : subscriptions
+                    .filter((sub) => sub.status === "active")
+                    .map((sub) => ({
+                        renewalDate: sub.renewalDate,
+                        price: sub.price,
+                    }));
+
+        sourceItems.forEach((item) => {
+            const parsed = dayjs(item.renewalDate);
+            if (!parsed.isValid()) return;
+            const dayIdx = parsed.day();
+            const bucket = totals.get(dayIdx);
+            if (!bucket) return;
+            bucket.amount += Number(item.price) || 0;
+            bucket.count += 1;
+        });
+
+        return WEEKDAYS.map(({ dayIndex, key, label }) => {
+            const bucket = totals.get(dayIndex) ?? { amount: 0, count: 0 };
+            return {
+                key,
+                label,
+                amount: bucket.amount,
+                count: bucket.count,
+            };
+        });
+    }, [upcoming, subscriptions]);
+
+    const historyItems = useMemo(() => {
+        return [...subscriptions].sort((a, b) => {
+            const aTime = dayjs(a.updatedAt ?? a.renewalDate ?? a.startDate).valueOf();
+            const bTime = dayjs(b.updatedAt ?? b.renewalDate ?? b.startDate).valueOf();
+            return bTime - aTime;
+        });
+    }, [subscriptions]);
+
+    const displayedExpense = showYearlyExpense
+        ? summary?.totalYearlySpend ?? 0
+        : summary?.totalMonthlySpend ?? 0;
+
+    const activeShareLabel = useMemo(() => {
+        const total = summary?.totalCount ?? 0;
+        const active = summary?.activeCount ?? 0;
+        if (total === 0) return "0 active";
+        const pct = Math.round((active / total) * 100);
+        return `${pct}% active`;
+    }, [summary]);
 
     return (
         <SafeAreaView className="flex-1 bg-background">
@@ -36,15 +131,39 @@ export default function InsightsScreen() {
                     />
                 }
             >
-                <View className="settings-header">
-                    <Text className="settings-title">Insights</Text>
-                    <Text className="settings-subtitle">
-                        Recurring spending breakdown across all active plans
+                {/* Top navigation bar */}
+                <View className="topbar">
+                    <Pressable
+                        onPress={() => router.push("/(tabs)")}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back to Home"
+                        className="insights-circle-btn"
+                    >
+                        <Ionicons name="chevron-back" size={20} color={colors.primary} />
+                    </Pressable>
+
+                    <Text className="topbar-title">
+                        {showYearlyExpense ? "Yearly Insights" : "Monthly Insights"}
                     </Text>
+
+                    <Pressable
+                        onPress={() => setShowYearlyExpense((prev) => !prev)}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                            showYearlyExpense
+                                ? "Switch to Monthly Insights"
+                                : "Switch to Yearly Insights"
+                        }
+                        className="insights-circle-btn"
+                    >
+                        <Ionicons name="ellipsis-horizontal" size={20} color={colors.primary} />
+                    </Pressable>
                 </View>
 
                 {error ? (
-                    <View className="mb-4 gap-2">
+                    <View className="my-3 gap-2">
                         <AuthBanner variant="error" message={error} />
                         <Pressable
                             onPress={() => void refreshAll()}
@@ -55,127 +174,121 @@ export default function InsightsScreen() {
                     </View>
                 ) : null}
 
+                {/* Upcoming chart section */}
+                <ListHeading
+                    title="Upcoming"
+                    onActionPress={() => router.push("/(tabs)/subscriptions")}
+                />
+
                 {isLoading && !summary ? (
-                    <View className="items-center py-12">
+                    <View className="insights-chart-card items-center py-16">
                         <ActivityIndicator size="small" color={colors.accent} />
-                        <Text className="mt-2 text-sm font-sans-medium text-muted-foreground">
-                            Calculating spending insights...
+                    </View>
+                ) : (
+                    <InsightsBarChart data={chartData} currency={currency} />
+                )}
+
+                {/* Expenses summary card */}
+                <Pressable
+                    onPress={() => setShowYearlyExpense((prev) => !prev)}
+                    accessibilityRole="button"
+                    className="insights-expense-card"
+                >
+                    <View>
+                        <Text className="insights-expense-title">Expenses</Text>
+                        <Text className="insights-expense-date">
+                            {showYearlyExpense
+                                ? dayjs().format("YYYY")
+                                : dayjs().format("MMMM YYYY")}
+                        </Text>
+                    </View>
+
+                    <View className="items-end">
+                        <Text className="insights-expense-amount">
+                            -{formatCurrency(displayedExpense, currency)}
+                        </Text>
+                        <Text className="insights-expense-meta">{activeShareLabel}</Text>
+                    </View>
+                </Pressable>
+
+                {/* History section */}
+                <ListHeading
+                    title="History"
+                    onActionPress={() => router.push("/(tabs)/subscriptions")}
+                />
+
+                {isLoading && historyItems.length === 0 ? (
+                    <View className="items-center py-10">
+                        <ActivityIndicator size="small" color={colors.accent} />
+                    </View>
+                ) : historyItems.length === 0 ? (
+                    <View className="items-center rounded-3xl border border-border bg-card p-6">
+                        <Text className="text-base font-sans-bold text-primary">
+                            No billing history yet
+                        </Text>
+                        <Text className="mt-1 text-center text-sm font-sans-medium text-muted-foreground">
+                            Your recurring plans and upcoming charges will appear here.
                         </Text>
                     </View>
                 ) : (
-                    <View className="gap-5">
-                        <View className="home-balance-card my-0">
-                            <View className="flex-row items-center justify-between">
-                                <Text className="home-balance-label">Projected Yearly</Text>
-                                <Text className="text-sm font-sans-semibold text-white/85">
-                                    {summary?.totalCount ?? 0} total plans
-                                </Text>
-                            </View>
+                    <View className="gap-4">
+                        {historyItems.map((item, idx) => {
+                            const cardColor =
+                                item.color ||
+                                HISTORY_FALLBACK_COLORS[idx % HISTORY_FALLBACK_COLORS.length];
+                            const displayDate = dayjs(
+                                item.renewalDate || item.startDate
+                            ).isValid()
+                                ? dayjs(item.renewalDate || item.startDate).format("MMMM D, HH:mm")
+                                : "Scheduled";
 
-                            <View>
-                                <Text className="home-balance-amount" numberOfLines={1}>
-                                    {formatCurrency(summary?.totalYearlySpend ?? 0, currency)}
-                                </Text>
-                                <Text className="mt-2 text-sm font-sans-semibold text-white/90">
-                                    Monthly average:{" "}
-                                    {formatCurrency(summary?.totalMonthlySpend ?? 0, currency)}
-                                </Text>
-                            </View>
-                        </View>
+                            return (
+                                <Pressable
+                                    key={item.id}
+                                    onPress={() =>
+                                        router.push({
+                                            pathname: "/subscriptions/[id]",
+                                            params: { id: item.id },
+                                        })
+                                    }
+                                    accessibilityRole="button"
+                                    className="insights-history-card"
+                                    style={{ backgroundColor: cardColor }}
+                                >
+                                    <View className="insights-history-icon-box">
+                                        <Image
+                                            source={resolveSubscriptionIcon(item.icon)}
+                                            className="insights-history-icon"
+                                            resizeMode="contain"
+                                        />
+                                    </View>
 
-                        <View className="flex-row gap-3">
-                            <View className="flex-1 rounded-3xl border border-border bg-card p-4">
-                                <Text className="text-xs font-sans-semibold uppercase tracking-[0.8px] text-muted-foreground">
-                                    Active
-                                </Text>
-                                <Text className="mt-1 text-2xl font-sans-extrabold text-primary">
-                                    {summary?.activeCount ?? 0}
-                                </Text>
-                            </View>
+                                    <View className="mx-3.5 min-w-0 flex-1">
+                                        <Text
+                                            className="insights-history-name"
+                                            numberOfLines={1}
+                                        >
+                                            {item.name}
+                                        </Text>
+                                        <Text
+                                            className="insights-history-date"
+                                            numberOfLines={1}
+                                        >
+                                            {displayDate}
+                                        </Text>
+                                    </View>
 
-                            <View className="flex-1 rounded-3xl border border-border bg-card p-4">
-                                <Text className="text-xs font-sans-semibold uppercase tracking-[0.8px] text-muted-foreground">
-                                    Paused
-                                </Text>
-                                <Text className="mt-1 text-2xl font-sans-extrabold text-primary">
-                                    {summary?.pausedCount ?? 0}
-                                </Text>
-                            </View>
-
-                            <View className="flex-1 rounded-3xl border border-border bg-card p-4">
-                                <Text className="text-xs font-sans-semibold uppercase tracking-[0.8px] text-muted-foreground">
-                                    Cancelled
-                                </Text>
-                                <Text className="mt-1 text-2xl font-sans-extrabold text-primary">
-                                    {summary?.cancelledCount ?? 0}
-                                </Text>
-                            </View>
-                        </View>
-
-                        <View className="rounded-3xl border border-border bg-card p-5">
-                            <View className="flex-row items-center justify-between">
-                                <Text className="text-base font-sans-bold text-primary">
-                                    Next renewal
-                                </Text>
-                                <Text className="text-sm font-sans-semibold text-accent">
-                                    {upcoming.length} due in 30 days
-                                </Text>
-                            </View>
-                            <Text className="mt-1.5 text-sm font-sans-medium text-muted-foreground">
-                                {summary?.nextRenewalDate
-                                    ? `Closest active renewal is scheduled for ${formatSubscriptionDateTime(summary.nextRenewalDate)}.`
-                                    : "No active upcoming renewals scheduled."}
-                            </Text>
-                        </View>
-
-                        <View className="rounded-3xl border border-border bg-card p-5">
-                            <Text className="text-lg font-sans-bold text-primary">
-                                Spending by category
-                            </Text>
-                            <Text className="mt-0.5 text-xs font-sans-medium text-muted-foreground">
-                                Normalized monthly spend across active subscriptions
-                            </Text>
-
-                            {!summary || summary.categoryBreakdown.length === 0 ? (
-                                <Text className="mt-4 text-sm font-sans-medium text-muted-foreground">
-                                    Add active subscriptions to see your category breakdown.
-                                </Text>
-                            ) : (
-                                <View className="mt-4 gap-4">
-                                    {summary.categoryBreakdown.map((item) => {
-                                        const clampedPct = Math.max(
-                                            4,
-                                            Math.min(100, Number(item.percentage) || 0)
-                                        );
-                                        return (
-                                            <View key={item.category} className="gap-1.5">
-                                                <View className="flex-row items-center justify-between gap-2">
-                                                    <Text
-                                                        className="flex-1 text-sm font-sans-bold text-primary"
-                                                        numberOfLines={1}
-                                                    >
-                                                        {item.category} ({item.count})
-                                                    </Text>
-                                                    <Text className="text-sm font-sans-semibold text-primary">
-                                                        {formatCurrency(item.monthlySpend, currency)}
-                                                    </Text>
-                                                </View>
-                                                <View className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                                                    <View
-                                                        className="h-full rounded-full bg-accent"
-                                                        style={{ width: `${clampedPct}%` }}
-                                                    />
-                                                </View>
-                                                <Text className="text-xs font-sans-medium text-muted-foreground">
-                                                    {Number(item.percentage).toFixed(1)}% of monthly
-                                                    spend
-                                                </Text>
-                                            </View>
-                                        );
-                                    })}
-                                </View>
-                            )}
-                        </View>
+                                    <View className="items-end">
+                                        <Text className="insights-history-price">
+                                            {formatCurrency(item.price, item.currency)}
+                                        </Text>
+                                        <Text className="insights-history-cycle">
+                                            {formatBillingCadence(item.billing)}
+                                        </Text>
+                                    </View>
+                                </Pressable>
+                            );
+                        })}
                     </View>
                 )}
             </ScrollView>
