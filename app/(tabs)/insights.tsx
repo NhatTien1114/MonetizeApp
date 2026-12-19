@@ -143,7 +143,7 @@ export default function InsightsScreen() {
                         <Ionicons name="chevron-back" size={20} color={colors.primary} />
                     </Pressable>
 
-                    <Text className="insights-topbar-title">
+                    <Text className="topbar-title">
                         {showYearlyExpense ? "Yearly Insights" : "Monthly Insights"}
                     </Text>
 

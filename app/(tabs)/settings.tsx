@@ -152,14 +152,8 @@ export default function SettingsScreen() {
                     </Text>
 
                     <Pressable
-                        // onPress={() => setShowYearlyExpense((prev) => !prev)}
                         hitSlop={8}
                         accessibilityRole="button"
-                        // accessibilityLabel={
-                        //     showYearlyExpense
-                        //         ? "Switch to Monthly Insights"
-                        //         : "Switch to Yearly Insights"
-                        // }
                         className="insights-circle-btn"
                     >
                         <Ionicons name="ellipsis-horizontal" size={20} color={colors.primary} />
