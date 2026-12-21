@@ -1,4 +1,5 @@
 import { colors } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Ionicons } from "@expo/vector-icons";
 import { clsx } from "clsx";
 import { type ComponentRef, forwardRef, useState } from "react";
@@ -36,6 +37,7 @@ export const AuthInput = forwardRef<AuthInputRef, AuthInputProps>(function AuthI
     },
     ref
 ) {
+    const { t } = useLanguage();
     const [focused, setFocused] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
@@ -89,7 +91,9 @@ export const AuthInput = forwardRef<AuthInputRef, AuthInputProps>(function AuthI
                         onPress={() => setShowPassword((prev) => !prev)}
                         hitSlop={8}
                         accessibilityRole="button"
-                        accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                        accessibilityLabel={
+                            showPassword ? t.auth.hidePassword : t.auth.showPassword
+                        }
                     >
                         <Ionicons
                             name={showPassword ? "eye-off-outline" : "eye-outline"}

@@ -7,8 +7,9 @@ import {
     SkeletonBlock,
 } from "@/components/motion/MotionPrimitives";
 import { colors, shadows } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useSubscriptions } from "@/contexts/SubscriptionsContext";
-import type { BillingCycle } from "@/lib/api";
+import { translateBillingCadence } from "@/lib/i18n";
 import { formatCurrency, resolveSubscriptionIcon } from "@/lib/utils";
 import { Ionicons } from "@expo/vector-icons";
 import { clsx } from "clsx";
@@ -21,35 +22,24 @@ import { SafeAreaView as NativeSafeAreaView } from "react-native-safe-area-conte
 
 const SafeAreaView = styled(NativeSafeAreaView);
 
-const WEEKDAYS: { dayIndex: number; key: string; label: string }[] = [
-    { dayIndex: 1, key: "mon", label: "Mon" },
-    { dayIndex: 2, key: "tue", label: "Tue" },
-    { dayIndex: 3, key: "wed", label: "Wed" },
-    { dayIndex: 4, key: "thu", label: "Thu" },
-    { dayIndex: 5, key: "fri", label: "Fri" },
-    { dayIndex: 6, key: "sat", label: "Sat" },
-    { dayIndex: 0, key: "sun", label: "Sun" },
+const WEEKDAYS: {
+    dayIndex: number;
+    key: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+}[] = [
+    { dayIndex: 1, key: "mon" },
+    { dayIndex: 2, key: "tue" },
+    { dayIndex: 3, key: "wed" },
+    { dayIndex: 4, key: "thu" },
+    { dayIndex: 5, key: "fri" },
+    { dayIndex: 6, key: "sat" },
+    { dayIndex: 0, key: "sun" },
 ];
 
 const HISTORY_FALLBACK_COLORS = ["#f5c542", "#8fd1bd", "#e8def8", "#b8d4e3"] as const;
 
-function formatBillingCadence(billing: BillingCycle): string {
-    switch (billing) {
-        case "Weekly":
-            return "per week";
-        case "Monthly":
-            return "per month";
-        case "Quarterly":
-            return "per quarter";
-        case "Yearly":
-            return "per year";
-        default:
-            return "per cycle";
-    }
-}
-
 export default function InsightsScreen() {
     const router = useRouter();
+    const { language, t } = useLanguage();
     const { subscriptions, upcoming, summary, isLoading, isRefreshing, error, refreshAll } =
         useSubscriptions();
     const [showYearlyExpense, setShowYearlyExpense] = useState(false);
@@ -83,16 +73,16 @@ export default function InsightsScreen() {
             bucket.count += 1;
         });
 
-        return WEEKDAYS.map(({ dayIndex, key, label }) => {
+        return WEEKDAYS.map(({ dayIndex, key }) => {
             const bucket = totals.get(dayIndex) ?? { amount: 0, count: 0 };
             return {
                 key,
-                label,
+                label: t.insights.weekdays[key],
                 amount: bucket.amount,
                 count: bucket.count,
             };
         });
-    }, [upcoming, subscriptions]);
+    }, [upcoming, subscriptions, t.insights.weekdays]);
 
     const historyItems = useMemo(() => {
         return [...subscriptions].sort((a, b) => {
@@ -109,10 +99,10 @@ export default function InsightsScreen() {
     const activeShareLabel = useMemo(() => {
         const total = summary?.totalCount ?? 0;
         const active = summary?.activeCount ?? 0;
-        if (total === 0) return "0 active";
+        if (total === 0) return t.insights.activeZero;
         const pct = Math.round((active / total) * 100);
-        return `${pct}% active`;
-    }, [summary]);
+        return t.insights.activePercent(pct);
+    }, [summary, t.insights]);
 
     return (
         <SafeAreaView className="flex-1 bg-background">
@@ -145,7 +135,9 @@ export default function InsightsScreen() {
                         </AnimatedPressable>
 
                         <Text className="insights-topbar-title">
-                            {showYearlyExpense ? "Yearly Insights" : "Monthly Insights"}
+                            {showYearlyExpense
+                                ? t.insights.yearlyInsights
+                                : t.insights.monthlyInsights}
                         </Text>
 
                         <AnimatedPressable
@@ -191,7 +183,7 @@ export default function InsightsScreen() {
                                     !showYearlyExpense && "insights-segment-text-active"
                                 )}
                             >
-                                Monthly
+                                {t.insights.monthly}
                             </Text>
                         </AnimatedPressable>
 
@@ -213,7 +205,7 @@ export default function InsightsScreen() {
                                     showYearlyExpense && "insights-segment-text-active"
                                 )}
                             >
-                                Yearly
+                                {t.insights.yearly}
                             </Text>
                         </AnimatedPressable>
                     </View>
@@ -227,14 +219,16 @@ export default function InsightsScreen() {
                             haptic="light"
                             className="auth-secondary-button"
                         >
-                            <Text className="auth-secondary-button-text">Retry connection</Text>
+                            <Text className="auth-secondary-button-text">
+                                {t.common.retryConnection}
+                            </Text>
                         </AnimatedPressable>
                     </View>
                 ) : null}
 
                 {/* Upcoming chart section */}
                 <ListHeading
-                    title="Upcoming"
+                    title={t.insights.upcoming}
                     onActionPress={() => router.push("/(tabs)/subscriptions")}
                 />
 
@@ -257,11 +251,13 @@ export default function InsightsScreen() {
                         style={shadows.card}
                     >
                         <View>
-                            <Text className="insights-expense-title">Expenses</Text>
+                            <Text className="insights-expense-title">{t.insights.expenses}</Text>
                             <Text className="insights-expense-date">
                                 {showYearlyExpense
-                                    ? dayjs().format("YYYY")
-                                    : dayjs().format("MMMM YYYY")}
+                                    ? dayjs().locale(language).format("YYYY")
+                                    : dayjs()
+                                          .locale(language)
+                                          .format(language === "vi" ? "[Tháng] M, YYYY" : "MMMM YYYY")}
                             </Text>
                         </View>
 
@@ -276,7 +272,7 @@ export default function InsightsScreen() {
 
                 {/* History section */}
                 <ListHeading
-                    title="History"
+                    title={t.insights.history}
                     onActionPress={() => router.push("/(tabs)/subscriptions")}
                 />
 
@@ -292,10 +288,10 @@ export default function InsightsScreen() {
                             style={shadows.card}
                         >
                             <Text className="text-base font-sans-bold text-primary">
-                                No billing history yet
+                                {t.insights.noHistoryTitle}
                             </Text>
                             <Text className="mt-1 text-center text-sm font-sans-medium text-muted-foreground">
-                                Your recurring plans and upcoming charges will appear here.
+                                {t.insights.noHistoryDesc}
                             </Text>
                         </View>
                     </MotionFadeIn>
@@ -308,8 +304,12 @@ export default function InsightsScreen() {
                             const displayDate = dayjs(
                                 item.renewalDate || item.startDate
                             ).isValid()
-                                ? dayjs(item.renewalDate || item.startDate).format("MMMM D, HH:mm")
-                                : "Scheduled";
+                                ? dayjs(item.renewalDate || item.startDate)
+                                      .locale(language)
+                                      .format(
+                                          language === "vi" ? "DD/MM, HH:mm" : "MMMM D, HH:mm"
+                                      )
+                                : t.insights.scheduled;
 
                             return (
                                 <MotionFadeIn key={item.id} index={idx}>
@@ -354,7 +354,7 @@ export default function InsightsScreen() {
                                                 {formatCurrency(item.price, item.currency)}
                                             </Text>
                                             <Text className="insights-history-cycle">
-                                                {formatBillingCadence(item.billing)}
+                                                {translateBillingCadence(item.billing, language)}
                                             </Text>
                                         </View>
                                     </AnimatedPressable>

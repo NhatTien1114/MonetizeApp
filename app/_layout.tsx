@@ -1,5 +1,6 @@
 import "@/global.css";
 import { colors } from "@/constants/theme";
+import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
 import { SubscriptionsProvider } from "@/contexts/SubscriptionsContext";
 import { getSessionTaskRoute, SESSION_TASK_URLS } from "@/lib/auth";
 import { ClerkProvider, useAuth, useSession } from "@clerk/expo";
@@ -39,6 +40,7 @@ function RootNavigator({
 }) {
     const { isLoaded, isSignedIn } = useAuth();
     const { isLoaded: isSessionLoaded, session } = useSession();
+    const { t } = useLanguage();
     const [initTimedOut, setInitTimedOut] = useState(false);
 
     const isAuthReady = isLoaded && isSessionLoaded;
@@ -77,18 +79,17 @@ function RootNavigator({
                 <StatusBar style="dark" />
                 <View className="w-full max-w-[360px] rounded-3xl border border-border bg-card p-6">
                     <Text className="text-center text-2xl font-sans-bold text-primary">
-                        Unable to connect
+                        {t.common.unableToConnect}
                     </Text>
                     <Text className="mt-2 text-center text-sm font-sans-medium text-muted-foreground">
-                        We couldn&apos;t verify your session right now. Check your internet
-                        connection and try again.
+                        {t.common.sessionCheckFailed}
                     </Text>
                     <Pressable
                         onPress={onRetryAuthInit}
                         accessibilityRole="button"
                         className="auth-button mt-5"
                     >
-                        <Text className="auth-button-text">Try again</Text>
+                        <Text className="auth-button-text">{t.common.tryAgain}</Text>
                     </Pressable>
                 </View>
             </View>
@@ -150,19 +151,21 @@ export default function RootLayout() {
     });
 
     return (
-        <ClerkProvider
-            key={authRetryKey}
-            publishableKey={publishableKey}
-            tokenCache={tokenCache}
-            taskUrls={SESSION_TASK_URLS}
-        >
-            <SubscriptionsProvider>
-                <RootNavigator
-                    fontsLoaded={fontsLoaded}
-                    fontError={fontError}
-                    onRetryAuthInit={() => setAuthRetryKey((prev) => prev + 1)}
-                />
-            </SubscriptionsProvider>
-        </ClerkProvider>
+        <LanguageProvider>
+            <ClerkProvider
+                key={authRetryKey}
+                publishableKey={publishableKey}
+                tokenCache={tokenCache}
+                taskUrls={SESSION_TASK_URLS}
+            >
+                <SubscriptionsProvider>
+                    <RootNavigator
+                        fontsLoaded={fontsLoaded}
+                        fontError={fontError}
+                        onRetryAuthInit={() => setAuthRetryKey((prev) => prev + 1)}
+                    />
+                </SubscriptionsProvider>
+            </ClerkProvider>
+        </LanguageProvider>
     );
 }

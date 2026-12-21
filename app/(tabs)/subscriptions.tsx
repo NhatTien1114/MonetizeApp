@@ -7,6 +7,7 @@ import {
 import SubscriptionCard from "@/components/SubscriptionCard";
 import { SubscriptionFormModal } from "@/components/SubscriptionFormModal";
 import { colors, shadows } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useSubscriptions } from "@/contexts/SubscriptionsContext";
 import {
     ApiError,
@@ -15,6 +16,7 @@ import {
     type SubscriptionCreatePayload,
     type SubscriptionStatus,
 } from "@/lib/api";
+import { translateBilling, translateStatus } from "@/lib/i18n";
 import { resolveSubscriptionIcon } from "@/lib/utils";
 import { Ionicons } from "@expo/vector-icons";
 import { clsx } from "clsx";
@@ -54,6 +56,7 @@ const BILLING_FILTERS: { label: string; value?: BillingCycle }[] = [
 
 export default function SubscriptionsScreen() {
     const router = useRouter();
+    const { language, t } = useLanguage();
     const {
         subscriptions: allSubscriptions,
         isLoading: isProviderLoading,
@@ -121,9 +124,7 @@ export default function SubscriptionsScreen() {
             } catch (err) {
                 if (requestIdRef.current !== requestId) return;
                 setError(
-                    err instanceof ApiError
-                        ? err.message
-                        : "Unable to filter subscriptions right now."
+                    err instanceof ApiError ? err.message : t.subscriptions.unableToFilter
                 );
             } finally {
                 if (requestIdRef.current === requestId) {
@@ -139,6 +140,7 @@ export default function SubscriptionsScreen() {
             statusFilter,
             billingFilter,
             debouncedSearch,
+            t.subscriptions.unableToFilter,
         ]
     );
 
@@ -173,9 +175,7 @@ export default function SubscriptionsScreen() {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         } catch (err) {
             setError(
-                err instanceof ApiError
-                    ? err.message
-                    : "Unable to cancel this subscription right now."
+                err instanceof ApiError ? err.message : t.home.unableToCancel
             );
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
         } finally {
@@ -184,7 +184,7 @@ export default function SubscriptionsScreen() {
     };
 
     const handleCancelPress = (id: string, name: string) => {
-        const message = `Are you sure you want to cancel ${name}?`;
+        const message = t.home.cancelPlanMessage(name);
         if (Platform.OS === "web") {
             const confirmed =
                 typeof window !== "undefined" && typeof window.confirm === "function"
@@ -196,10 +196,10 @@ export default function SubscriptionsScreen() {
             return;
         }
 
-        Alert.alert("Cancel subscription", message, [
-            { text: "Keep", style: "cancel" },
+        Alert.alert(t.home.cancelPlanTitle, message, [
+            { text: t.home.keep, style: "cancel" },
             {
-                text: "Cancel plan",
+                text: t.home.cancelPlan,
                 style: "destructive",
                 onPress: () => {
                     void performCancel(id);
@@ -232,10 +232,11 @@ export default function SubscriptionsScreen() {
                                 </AnimatedPressable>
 
                                 <View className="items-center">
-                                    <Text className="insights-topbar-title">Subscriptions</Text>
+                                    <Text className="insights-topbar-title">
+                                        {t.subscriptions.title}
+                                    </Text>
                                     <Text className="text-xs font-sans-semibold text-muted-foreground">
-                                        {items.length}{" "}
-                                        {items.length === 1 ? "plan tracked" : "plans tracked"}
+                                        {t.subscriptions.plansTracked(items.length)}
                                     </Text>
                                 </View>
 
@@ -245,7 +246,7 @@ export default function SubscriptionsScreen() {
                                     scaleTo={0.92}
                                     hitSlop={8}
                                     accessibilityRole="button"
-                                    accessibilityLabel="Add subscription"
+                                    accessibilityLabel={t.home.addSubscription}
                                     className="home-add-btn"
                                     style={shadows.card}
                                 >
@@ -271,7 +272,7 @@ export default function SubscriptionsScreen() {
                                 onChangeText={setSearchText}
                                 onFocus={() => setSearchFocused(true)}
                                 onBlur={() => setSearchFocused(false)}
-                                placeholder="Search by name, category, plan, card..."
+                                placeholder={t.subscriptions.searchPlaceholder}
                                 placeholderTextColor={colors.mutedForeground}
                                 selectionColor={colors.accent}
                                 className="auth-input ml-2.5"
@@ -300,6 +301,9 @@ export default function SubscriptionsScreen() {
                         >
                             {STATUS_FILTERS.map((option) => {
                                 const active = statusFilter === option.value;
+                                const label = option.value
+                                    ? translateStatus(option.value, language)
+                                    : t.subscriptions.all;
                                 return (
                                     <AnimatedPressable
                                         key={option.label}
@@ -317,7 +321,7 @@ export default function SubscriptionsScreen() {
                                                 active && "category-chip-text-active"
                                             )}
                                         >
-                                            {option.label}
+                                            {label}
                                         </Text>
                                     </AnimatedPressable>
                                 );
@@ -331,6 +335,9 @@ export default function SubscriptionsScreen() {
                         >
                             {BILLING_FILTERS.map((option) => {
                                 const active = billingFilter === option.value;
+                                const label = option.value
+                                    ? translateBilling(option.value, language)
+                                    : t.subscriptions.allCycles;
                                 return (
                                     <AnimatedPressable
                                         key={option.label}
@@ -348,7 +355,7 @@ export default function SubscriptionsScreen() {
                                                 active && "category-chip-text-active"
                                             )}
                                         >
-                                            {option.label}
+                                            {label}
                                         </Text>
                                     </AnimatedPressable>
                                 );
@@ -364,7 +371,7 @@ export default function SubscriptionsScreen() {
                                     className="auth-secondary-button"
                                 >
                                     <Text className="auth-secondary-button-text">
-                                        Retry connection
+                                        {t.common.retryConnection}
                                     </Text>
                                 </AnimatedPressable>
                             </View>
@@ -442,13 +449,13 @@ export default function SubscriptionsScreen() {
                                 </View>
                                 <Text className="text-base font-sans-bold text-primary">
                                     {hasActiveFilter
-                                        ? "No matching subscriptions"
-                                        : "No subscriptions yet"}
+                                        ? t.subscriptions.noMatchTitle
+                                        : t.home.noSubscriptionsTitle}
                                 </Text>
                                 <Text className="mt-1 text-center text-sm font-sans-medium text-muted-foreground">
                                     {hasActiveFilter
-                                        ? "Try clearing your filters or searching another keyword."
-                                        : "Add your first subscription to start tracking renewals."}
+                                        ? t.subscriptions.noMatchDesc
+                                        : t.subscriptions.emptyDesc}
                                 </Text>
                                 {hasActiveFilter ? (
                                     <AnimatedPressable
@@ -462,7 +469,7 @@ export default function SubscriptionsScreen() {
                                         className="auth-secondary-button mt-4 w-full"
                                     >
                                         <Text className="auth-secondary-button-text">
-                                            Reset filters
+                                            {t.subscriptions.resetFilters}
                                         </Text>
                                     </AnimatedPressable>
                                 ) : (
@@ -473,7 +480,9 @@ export default function SubscriptionsScreen() {
                                         className="auth-button mt-4 w-full"
                                         style={shadows.accent}
                                     >
-                                        <Text className="auth-button-text">Add subscription</Text>
+                                        <Text className="auth-button-text">
+                                            {t.home.addSubscription}
+                                        </Text>
                                     </AnimatedPressable>
                                 )}
                             </View>

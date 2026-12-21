@@ -5,6 +5,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { CodeInput } from "@/components/auth/CodeInput";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
 import { colors } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
     extractErrorMessage,
     getSessionTaskRoute,
@@ -22,6 +23,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 export default function SessionTaskScreen() {
     const router = useRouter();
+    const { t } = useLanguage();
     const { task } = useLocalSearchParams<{ task?: string }>();
     const { session } = useSession();
     const { user } = useUser();
@@ -241,7 +243,7 @@ export default function SessionTaskScreen() {
 
         const trimmed = workspaceName.trim();
         if (!trimmed) {
-            setWorkspaceError("Enter a workspace name to continue.");
+            setWorkspaceError(t.auth.messages.workspaceNameRequired);
             triggerFeedback("error");
             return;
         }
@@ -276,8 +278,8 @@ export default function SessionTaskScreen() {
     if (activeTaskKey === "reset-password") {
         return (
             <AuthShell
-                title="Update your password"
-                subtitle="Choose a new password to finish activating your Recurly session"
+                title={t.auth.tasks.updatePasswordTitle}
+                subtitle={t.auth.tasks.updatePasswordSubtitle}
                 emailPill={userEmail}
             >
                 <View className="auth-form">
@@ -285,14 +287,14 @@ export default function SessionTaskScreen() {
 
                     <View className="gap-2">
                         <AuthInput
-                            label="New password"
+                            label={t.auth.newPasswordLabel}
                             value={newPassword}
                             onChangeText={(value) => {
                                 setNewPassword(value);
                                 setPasswordError(undefined);
                                 setFormError(null);
                             }}
-                            placeholder="Create a new password"
+                            placeholder={t.auth.newPasswordPlaceholder}
                             isPassword
                             autoCapitalize="none"
                             autoCorrect={false}
@@ -308,14 +310,14 @@ export default function SessionTaskScreen() {
 
                     <AuthInput
                         ref={confirmPasswordInputRef}
-                        label="Confirm new password"
+                        label={t.auth.confirmNewPasswordLabel}
                         value={confirmPassword}
                         onChangeText={(value) => {
                             setConfirmPassword(value);
                             setConfirmError(undefined);
                             setFormError(null);
                         }}
-                        placeholder="Re-enter your new password"
+                        placeholder={t.auth.confirmNewPasswordPlaceholder}
                         isPassword
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -328,15 +330,15 @@ export default function SessionTaskScreen() {
                     />
 
                     <AuthButton
-                        label="Save password & continue"
-                        loadingLabel="Updating password..."
+                        label={t.auth.tasks.savePasswordContinue}
+                        loadingLabel={t.auth.updatingPassword}
                         onPress={() => void handleResetPasswordTask()}
                         loading={isSubmitting}
                     />
 
                     <AuthButton
                         variant="ghost"
-                        label="Sign out"
+                        label={t.settings.signOut}
                         onPress={() => void handleSignOut()}
                         disabled={isSubmitting}
                     />
@@ -348,8 +350,8 @@ export default function SessionTaskScreen() {
     if (activeTaskKey === "setup-mfa") {
         return (
             <AuthShell
-                title="Set up two-step verification"
-                subtitle="Add this key to your authenticator app, then enter the 6-digit code"
+                title={t.auth.tasks.setupMfaTitle}
+                subtitle={t.auth.tasks.setupMfaSubtitle}
                 emailPill={userEmail}
             >
                 <View className="auth-form">
@@ -362,7 +364,7 @@ export default function SessionTaskScreen() {
                     ) : totpSecret ? (
                         <View className="rounded-2xl border border-border bg-muted px-4 py-3">
                             <Text className="text-xs font-sans-semibold uppercase tracking-[0.8px] text-muted-foreground">
-                                Setup key
+                                {t.auth.tasks.setupKeyLabel}
                             </Text>
                             <Text
                                 selectable
@@ -374,7 +376,7 @@ export default function SessionTaskScreen() {
                     ) : null}
 
                     <CodeInput
-                        label="Authenticator code"
+                        label={t.auth.authenticatorCodeLabel}
                         value={totpCode}
                         onChangeText={(nextCode) => {
                             setTotpCode(nextCode);
@@ -382,7 +384,7 @@ export default function SessionTaskScreen() {
                             setFormError(null);
                         }}
                         error={codeError}
-                        helperText="Enter the 6-digit code shown in your authenticator app"
+                        helperText={t.auth.tasks.totpInputHelper}
                         editable={!isSubmitting && Boolean(totpSecret)}
                         onComplete={(completedCode) => {
                             void handleVerifyTotpTask(completedCode);
@@ -390,8 +392,8 @@ export default function SessionTaskScreen() {
                     />
 
                     <AuthButton
-                        label="Verify & continue"
-                        loadingLabel="Verifying..."
+                        label={t.auth.verifyAndContinue}
+                        loadingLabel={t.auth.verifying}
                         onPress={() => void handleVerifyTotpTask()}
                         loading={isSubmitting}
                         disabled={!totpSecret || totpCode.length < 6}
@@ -399,7 +401,7 @@ export default function SessionTaskScreen() {
 
                     <AuthButton
                         variant="ghost"
-                        label="Sign out"
+                        label={t.settings.signOut}
                         onPress={() => void handleSignOut()}
                         disabled={isSubmitting}
                     />
@@ -413,8 +415,8 @@ export default function SessionTaskScreen() {
 
         return (
             <AuthShell
-                title="Choose a workspace"
-                subtitle="Select an existing workspace or create a new one to continue"
+                title={t.auth.tasks.chooseWorkspaceTitle}
+                subtitle={t.auth.tasks.chooseWorkspaceSubtitle}
                 emailPill={userEmail}
             >
                 <View className="auth-form">
@@ -447,20 +449,20 @@ export default function SessionTaskScreen() {
                     {memberships.length > 0 ? (
                         <View className="auth-divider-row">
                             <View className="auth-divider-line" />
-                            <Text className="auth-divider-text">Or create new</Text>
+                            <Text className="auth-divider-text">{t.auth.tasks.orCreateNew}</Text>
                             <View className="auth-divider-line" />
                         </View>
                     ) : null}
 
                     <AuthInput
-                        label="Workspace name"
+                        label={t.auth.tasks.workspaceNameLabel}
                         value={workspaceName}
                         onChangeText={(value) => {
                             setWorkspaceName(value);
                             setWorkspaceError(undefined);
                             setFormError(null);
                         }}
-                        placeholder="Enter a workspace name"
+                        placeholder={t.auth.tasks.workspaceNamePlaceholder}
                         returnKeyType="done"
                         onSubmitEditing={() => void handleCreateOrganization()}
                         error={workspaceError}
@@ -468,15 +470,15 @@ export default function SessionTaskScreen() {
                     />
 
                     <AuthButton
-                        label="Create workspace"
-                        loadingLabel="Creating workspace..."
+                        label={t.auth.tasks.createWorkspace}
+                        loadingLabel={t.auth.tasks.creatingWorkspace}
                         onPress={() => void handleCreateOrganization()}
                         loading={isSubmitting}
                     />
 
                     <AuthButton
                         variant="ghost"
-                        label="Sign out"
+                        label={t.settings.signOut}
                         onPress={() => void handleSignOut()}
                         disabled={isSubmitting}
                     />
@@ -487,23 +489,23 @@ export default function SessionTaskScreen() {
 
     return (
         <AuthShell
-            title="Account setup required"
-            subtitle="Your account needs an additional setup step before you can continue"
+            title={t.auth.tasks.setupRequiredTitle}
+            subtitle={t.auth.tasks.setupRequiredSubtitle}
             emailPill={userEmail}
         >
             <View className="auth-form">
                 {formError ? <AuthBanner variant="error" message={formError} /> : null}
 
                 <AuthButton
-                    label="Check status again"
-                    loadingLabel="Checking..."
+                    label={t.auth.tasks.checkStatusAgain}
+                    loadingLabel={t.auth.tasks.checking}
                     onPress={() => void advanceAfterTaskCompletion()}
                     loading={isSubmitting}
                 />
 
                 <AuthButton
                     variant="ghost"
-                    label="Sign out"
+                    label={t.settings.signOut}
                     onPress={() => void handleSignOut()}
                     disabled={isSubmitting}
                 />

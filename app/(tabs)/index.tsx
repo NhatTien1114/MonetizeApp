@@ -11,8 +11,10 @@ import UpComingSubscriptionCard from "@/components/UpComingSubscriptionCard";
 import { HOME_USER } from "@/constants/data";
 import images from "@/constants/image";
 import { colors, shadows } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useSubscriptions } from "@/contexts/SubscriptionsContext";
 import { ApiError, type SubscriptionCreatePayload } from "@/lib/api";
+import { formatLocalizedDate } from "@/lib/i18n";
 import { formatCurrency, resolveSubscriptionIcon } from "@/lib/utils";
 import { useUser } from "@clerk/expo";
 import { Ionicons } from "@expo/vector-icons";
@@ -34,16 +36,17 @@ import { SafeAreaView as NativeSafeAreaView } from "react-native-safe-area-conte
 
 const SafeAreaView = styled(NativeSafeAreaView);
 
-function getTimeGreeting(): string {
+function getGreetingKey(): "morning" | "afternoon" | "evening" {
     const hour = dayjs().hour();
-    if (hour < 12) return "Good morning";
-    if (hour < 18) return "Good afternoon";
-    return "Good evening";
+    if (hour < 12) return "morning";
+    if (hour < 18) return "afternoon";
+    return "evening";
 }
 
 export default function HomeScreen() {
     const router = useRouter();
     const { user } = useUser();
+    const { language, t } = useLanguage();
     const {
         subscriptions,
         upcoming,
@@ -78,9 +81,7 @@ export default function HomeScreen() {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         } catch (err) {
             setActionError(
-                err instanceof ApiError
-                    ? err.message
-                    : "Unable to cancel this subscription right now."
+                err instanceof ApiError ? err.message : t.home.unableToCancel
             );
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
         } finally {
@@ -89,7 +90,7 @@ export default function HomeScreen() {
     };
 
     const handleCancelPress = (id: string, name: string) => {
-        const message = `Are you sure you want to cancel ${name}?`;
+        const message = t.home.cancelPlanMessage(name);
         if (Platform.OS === "web") {
             const confirmed =
                 typeof window !== "undefined" && typeof window.confirm === "function"
@@ -101,10 +102,10 @@ export default function HomeScreen() {
             return;
         }
 
-        Alert.alert("Cancel subscription", message, [
-            { text: "Keep", style: "cancel" },
+        Alert.alert(t.home.cancelPlanTitle, message, [
+            { text: t.home.keep, style: "cancel" },
             {
-                text: "Cancel plan",
+                text: t.home.cancelPlan,
                 style: "destructive",
                 onPress: () => {
                     void performCancel(id);
@@ -117,8 +118,8 @@ export default function HomeScreen() {
     const yearlySpend = summary?.totalYearlySpend ?? 0;
     const currency = summary?.currency ?? "đ";
     const nextRenewalLabel = summary?.nextRenewalDate
-        ? dayjs(summary.nextRenewalDate).format("MMM D")
-        : "No date";
+        ? formatLocalizedDate(summary.nextRenewalDate, language, "MMM D", "DD/MM")
+        : t.home.noDate;
 
     return (
         <SafeAreaView className="flex-1 bg-background">
@@ -132,7 +133,9 @@ export default function HomeScreen() {
                                         <Image source={avatarSource} className="home-avatar" />
                                     </View>
                                     <View className="ml-3 min-w-0 flex-1">
-                                        <Text className="home-greeting">{getTimeGreeting()}</Text>
+                                        <Text className="home-greeting">
+                                            {t.greeting[getGreetingKey()]}
+                                        </Text>
                                         <Text className="home-user-name" numberOfLines={1}>
                                             {displayName}
                                         </Text>
@@ -145,7 +148,7 @@ export default function HomeScreen() {
                                     scaleTo={0.92}
                                     hitSlop={8}
                                     accessibilityRole="button"
-                                    accessibilityLabel="Add subscription"
+                                    accessibilityLabel={t.home.addSubscription}
                                     className="home-add-btn"
                                     style={shadows.card}
                                 >
@@ -158,7 +161,7 @@ export default function HomeScreen() {
                             <View className="my-2 gap-2">
                                 <AuthBanner
                                     variant="error"
-                                    message={actionError ?? error ?? "Unable to load data."}
+                                    message={actionError ?? error ?? t.common.unableToLoadData}
                                 />
                                 {error ? (
                                     <AnimatedPressable
@@ -167,7 +170,7 @@ export default function HomeScreen() {
                                         className="auth-secondary-button"
                                     >
                                         <Text className="auth-secondary-button-text">
-                                            Retry connection
+                                            {t.common.retryConnection}
                                         </Text>
                                     </AnimatedPressable>
                                 ) : null}
@@ -204,13 +207,15 @@ export default function HomeScreen() {
                                 />
 
                                 <View className="flex-row items-center justify-between">
-                                    <Text className="home-balance-label">Monthly Spend</Text>
+                                    <Text className="home-balance-label">
+                                        {t.home.monthlySpend}
+                                    </Text>
                                     <View className="home-balance-pill">
                                         <View className="size-1.5 rounded-full bg-white" />
                                         <Text className="home-balance-pill-text">
                                             {isLoading && !summary
-                                                ? "Syncing"
-                                                : `${summary?.activeCount ?? 0} active`}
+                                                ? t.home.syncing
+                                                : `${summary?.activeCount ?? 0} ${t.home.activeLabel}`}
                                         </Text>
                                     </View>
                                 </View>
@@ -250,7 +255,9 @@ export default function HomeScreen() {
                                     accessibilityLabel="View yearly spend projection in Insights"
                                 >
                                     <View className="flex-row items-center justify-between">
-                                        <Text className="home-bento-label">Yearly est.</Text>
+                                        <Text className="home-bento-label">
+                                            {t.home.yearlyEst}
+                                        </Text>
                                         <Ionicons
                                             name="trending-up-outline"
                                             size={16}
@@ -261,7 +268,7 @@ export default function HomeScreen() {
                                         {formatCurrency(yearlySpend, currency)}
                                     </Text>
                                     <Text className="home-bento-sub" numberOfLines={1}>
-                                        Across {summary?.totalCount ?? 0} plans
+                                        {t.home.acrossPlans(summary?.totalCount ?? 0)}
                                     </Text>
                                 </AnimatedPressable>
 
@@ -273,10 +280,12 @@ export default function HomeScreen() {
                                     className="home-bento-card"
                                     style={shadows.card}
                                     accessibilityRole="button"
-                                    accessibilityLabel="View upcoming renewals"
+                                    accessibilityLabel={t.home.dueIn30d}
                                 >
                                     <View className="flex-row items-center justify-between">
-                                        <Text className="home-bento-label">Due in 30d</Text>
+                                        <Text className="home-bento-label">
+                                            {t.home.dueIn30d}
+                                        </Text>
                                         <Ionicons
                                             name="notifications-outline"
                                             size={16}
@@ -284,13 +293,12 @@ export default function HomeScreen() {
                                         />
                                     </View>
                                     <Text className="home-bento-value" numberOfLines={1}>
-                                        {upcoming.length}{" "}
-                                        {upcoming.length === 1 ? "bill" : "bills"}
+                                        {t.home.billsCount(upcoming.length)}
                                     </Text>
                                     <Text className="home-bento-sub" numberOfLines={1}>
                                         {upcoming[0]
-                                            ? `Next: ${upcoming[0].name}`
-                                            : "All caught up"}
+                                            ? t.home.nextService(upcoming[0].name)
+                                            : t.home.allCaughtUp}
                                     </Text>
                                 </AnimatedPressable>
                             </View>
@@ -299,7 +307,7 @@ export default function HomeScreen() {
                         {/* Upcoming Renewals */}
                         <View className="mb-2">
                             <ListHeading
-                                title="Upcoming"
+                                title={t.home.upcoming}
                                 onActionPress={() => router.push("/(tabs)/subscriptions")}
                             />
 
@@ -335,7 +343,7 @@ export default function HomeScreen() {
                                     contentContainerClassName="py-1"
                                     ListEmptyComponent={
                                         <Text className="home-empty-state">
-                                            No upcoming renewals in the next 30 days.
+                                            {t.home.noUpcoming}
                                         </Text>
                                     }
                                 />
@@ -343,7 +351,7 @@ export default function HomeScreen() {
                         </View>
 
                         <ListHeading
-                            title="All Subscriptions"
+                            title={t.home.allSubscriptions}
                             onActionPress={() => router.push("/(tabs)/subscriptions")}
                         />
                     </>
@@ -414,10 +422,10 @@ export default function HomeScreen() {
                                     />
                                 </View>
                                 <Text className="text-base font-sans-bold text-primary">
-                                    No subscriptions yet
+                                    {t.home.noSubscriptionsTitle}
                                 </Text>
                                 <Text className="mt-1 text-center text-sm font-sans-medium text-muted-foreground">
-                                    Tap the + button above to add your first recurring bill.
+                                    {t.home.noSubscriptionsDesc}
                                 </Text>
                                 <AnimatedPressable
                                     onPress={() => setIsAddModalVisible(true)}
@@ -426,7 +434,9 @@ export default function HomeScreen() {
                                     className="auth-button mt-4 w-full"
                                     style={shadows.accent}
                                 >
-                                    <Text className="auth-button-text">Add subscription</Text>
+                                    <Text className="auth-button-text">
+                                        {t.home.addSubscription}
+                                    </Text>
                                 </AnimatedPressable>
                             </View>
                         </MotionFadeIn>

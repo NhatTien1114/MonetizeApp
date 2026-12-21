@@ -1,5 +1,6 @@
 import { tabs } from "@/constants/data";
 import { colors, components, motion, shadows } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import * as Haptics from "expo-haptics";
 import { Tabs } from "expo-router";
 import { useEffect } from "react";
@@ -67,6 +68,15 @@ const TabIcon = ({ focused, icon }: TabIconProps) => {
 
 const TabLayout = () => {
     const insets = useSafeAreaInsets();
+    const { t } = useLanguage();
+
+    const getTabTitle = (name: string, fallback: string) => {
+        if (name === "index") return t.tabs.home;
+        if (name === "subscriptions") return t.tabs.subscriptions;
+        if (name === "insights") return t.tabs.insights;
+        if (name === "settings") return t.tabs.settings;
+        return fallback;
+    };
 
     return (
         <Tabs
@@ -105,7 +115,7 @@ const TabLayout = () => {
                     key={tab.name}
                     name={tab.name}
                     options={{
-                        title: tab.title,
+                        title: getTabTitle(tab.name, tab.title),
                         tabBarIcon: ({ focused }) => (
                             <TabIcon focused={focused} icon={tab.icon} />
                         ),
