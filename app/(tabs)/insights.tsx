@@ -1,24 +1,22 @@
 import { AuthBanner } from "@/components/auth/AuthBanner";
 import { InsightsBarChart, type WeekdaySpendPoint } from "@/components/InsightsBarChart";
 import ListHeading from "@/components/ListHeading";
-import { colors } from "@/constants/theme";
+import {
+    AnimatedPressable,
+    MotionFadeIn,
+    SkeletonBlock,
+} from "@/components/motion/MotionPrimitives";
+import { colors, shadows } from "@/constants/theme";
 import { useSubscriptions } from "@/contexts/SubscriptionsContext";
 import type { BillingCycle } from "@/lib/api";
 import { formatCurrency, resolveSubscriptionIcon } from "@/lib/utils";
 import { Ionicons } from "@expo/vector-icons";
+import { clsx } from "clsx";
 import dayjs from "dayjs";
 import { useRouter } from "expo-router";
 import { styled } from "nativewind";
 import { useMemo, useState } from "react";
-import {
-    ActivityIndicator,
-    Image,
-    Pressable,
-    RefreshControl,
-    ScrollView,
-    Text,
-    View,
-} from "react-native";
+import { Image, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView as NativeSafeAreaView } from "react-native-safe-area-context";
 
 const SafeAreaView = styled(NativeSafeAreaView);
@@ -65,15 +63,15 @@ export default function InsightsScreen() {
         const sourceItems =
             upcoming.length > 0
                 ? upcoming.map((item) => ({
-                    renewalDate: item.renewalDate,
-                    price: item.price,
-                }))
+                      renewalDate: item.renewalDate,
+                      price: item.price,
+                  }))
                 : subscriptions
-                    .filter((sub) => sub.status === "active")
-                    .map((sub) => ({
-                        renewalDate: sub.renewalDate,
-                        price: sub.price,
-                    }));
+                      .filter((sub) => sub.status === "active")
+                      .map((sub) => ({
+                          renewalDate: sub.renewalDate,
+                          price: sub.price,
+                      }));
 
         sourceItems.forEach((item) => {
             const parsed = dayjs(item.renewalDate);
@@ -120,7 +118,7 @@ export default function InsightsScreen() {
         <SafeAreaView className="flex-1 bg-background">
             <ScrollView
                 className="flex-1"
-                contentContainerClassName="px-5 pb-30 pt-5"
+                contentContainerClassName="px-5 pb-30 pt-4"
                 showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl
@@ -132,45 +130,105 @@ export default function InsightsScreen() {
                 }
             >
                 {/* Top navigation bar */}
-                <View className="topbar">
-                    <Pressable
-                        onPress={() => router.push("/(tabs)")}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel="Back to Home"
-                        className="insights-circle-btn"
-                    >
-                        <Ionicons name="chevron-back" size={20} color={colors.primary} />
-                    </Pressable>
+                <MotionFadeIn delay={0} distance={10}>
+                    <View className="topbar">
+                        <AnimatedPressable
+                            onPress={() => router.push("/(tabs)")}
+                            haptic="selection"
+                            scaleTo={0.92}
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel="Back to Home"
+                            className="insights-circle-btn"
+                        >
+                            <Ionicons name="chevron-back" size={20} color={colors.primary} />
+                        </AnimatedPressable>
 
-                    <Text className="topbar-title">
-                        {showYearlyExpense ? "Yearly Insights" : "Monthly Insights"}
-                    </Text>
+                        <Text className="insights-topbar-title">
+                            {showYearlyExpense ? "Yearly Insights" : "Monthly Insights"}
+                        </Text>
 
-                    <Pressable
-                        onPress={() => setShowYearlyExpense((prev) => !prev)}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                            showYearlyExpense
-                                ? "Switch to Monthly Insights"
-                                : "Switch to Yearly Insights"
-                        }
-                        className="insights-circle-btn"
-                    >
-                        <Ionicons name="ellipsis-horizontal" size={20} color={colors.primary} />
-                    </Pressable>
-                </View>
+                        <AnimatedPressable
+                            onPress={() => setShowYearlyExpense((prev) => !prev)}
+                            haptic="selection"
+                            scaleTo={0.92}
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                                showYearlyExpense
+                                    ? "Switch to Monthly Insights"
+                                    : "Switch to Yearly Insights"
+                            }
+                            className="insights-circle-btn"
+                        >
+                            <Ionicons
+                                name="ellipsis-horizontal"
+                                size={20}
+                                color={colors.primary}
+                            />
+                        </AnimatedPressable>
+                    </View>
+                </MotionFadeIn>
+
+                {/* Period segmented switcher */}
+                <MotionFadeIn delay={40}>
+                    <View className="insights-segment">
+                        <AnimatedPressable
+                            onPress={() => setShowYearlyExpense(false)}
+                            haptic="selection"
+                            scaleTo={0.97}
+                            containerStyle={{ flex: 1 }}
+                            className={clsx(
+                                "insights-segment-item",
+                                !showYearlyExpense && "insights-segment-item-active"
+                            )}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: !showYearlyExpense }}
+                        >
+                            <Text
+                                className={clsx(
+                                    "insights-segment-text",
+                                    !showYearlyExpense && "insights-segment-text-active"
+                                )}
+                            >
+                                Monthly
+                            </Text>
+                        </AnimatedPressable>
+
+                        <AnimatedPressable
+                            onPress={() => setShowYearlyExpense(true)}
+                            haptic="selection"
+                            scaleTo={0.97}
+                            containerStyle={{ flex: 1 }}
+                            className={clsx(
+                                "insights-segment-item",
+                                showYearlyExpense && "insights-segment-item-active"
+                            )}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: showYearlyExpense }}
+                        >
+                            <Text
+                                className={clsx(
+                                    "insights-segment-text",
+                                    showYearlyExpense && "insights-segment-text-active"
+                                )}
+                            >
+                                Yearly
+                            </Text>
+                        </AnimatedPressable>
+                    </View>
+                </MotionFadeIn>
 
                 {error ? (
                     <View className="my-3 gap-2">
                         <AuthBanner variant="error" message={error} />
-                        <Pressable
+                        <AnimatedPressable
                             onPress={() => void refreshAll()}
+                            haptic="light"
                             className="auth-secondary-button"
                         >
                             <Text className="auth-secondary-button-text">Retry connection</Text>
-                        </Pressable>
+                        </AnimatedPressable>
                     </View>
                 ) : null}
 
@@ -181,35 +239,40 @@ export default function InsightsScreen() {
                 />
 
                 {isLoading && !summary ? (
-                    <View className="insights-chart-card items-center py-16">
-                        <ActivityIndicator size="small" color={colors.accent} />
-                    </View>
+                    <SkeletonBlock height={252} borderRadius={24} />
                 ) : (
-                    <InsightsBarChart data={chartData} currency={currency} />
+                    <MotionFadeIn delay={70}>
+                        <InsightsBarChart data={chartData} currency={currency} />
+                    </MotionFadeIn>
                 )}
 
                 {/* Expenses summary card */}
-                <Pressable
-                    onPress={() => setShowYearlyExpense((prev) => !prev)}
-                    accessibilityRole="button"
-                    className="insights-expense-card"
-                >
-                    <View>
-                        <Text className="insights-expense-title">Expenses</Text>
-                        <Text className="insights-expense-date">
-                            {showYearlyExpense
-                                ? dayjs().format("YYYY")
-                                : dayjs().format("MMMM YYYY")}
-                        </Text>
-                    </View>
+                <MotionFadeIn delay={110}>
+                    <AnimatedPressable
+                        onPress={() => setShowYearlyExpense((prev) => !prev)}
+                        haptic="selection"
+                        scaleTo={0.98}
+                        accessibilityRole="button"
+                        className="insights-expense-card bg-card"
+                        style={shadows.card}
+                    >
+                        <View>
+                            <Text className="insights-expense-title">Expenses</Text>
+                            <Text className="insights-expense-date">
+                                {showYearlyExpense
+                                    ? dayjs().format("YYYY")
+                                    : dayjs().format("MMMM YYYY")}
+                            </Text>
+                        </View>
 
-                    <View className="items-end">
-                        <Text className="insights-expense-amount">
-                            -{formatCurrency(displayedExpense, currency)}
-                        </Text>
-                        <Text className="insights-expense-meta">{activeShareLabel}</Text>
-                    </View>
-                </Pressable>
+                        <View className="items-end">
+                            <Text className="insights-expense-amount">
+                                -{formatCurrency(displayedExpense, currency)}
+                            </Text>
+                            <Text className="insights-expense-meta">{activeShareLabel}</Text>
+                        </View>
+                    </AnimatedPressable>
+                </MotionFadeIn>
 
                 {/* History section */}
                 <ListHeading
@@ -218,20 +281,26 @@ export default function InsightsScreen() {
                 />
 
                 {isLoading && historyItems.length === 0 ? (
-                    <View className="items-center py-10">
-                        <ActivityIndicator size="small" color={colors.accent} />
+                    <View className="gap-3.5">
+                        <SkeletonBlock height={86} borderRadius={24} />
+                        <SkeletonBlock height={86} borderRadius={24} />
                     </View>
                 ) : historyItems.length === 0 ? (
-                    <View className="items-center rounded-3xl border border-border bg-card p-6">
-                        <Text className="text-base font-sans-bold text-primary">
-                            No billing history yet
-                        </Text>
-                        <Text className="mt-1 text-center text-sm font-sans-medium text-muted-foreground">
-                            Your recurring plans and upcoming charges will appear here.
-                        </Text>
-                    </View>
+                    <MotionFadeIn delay={80}>
+                        <View
+                            className="items-center rounded-3xl border border-border bg-card p-6"
+                            style={shadows.card}
+                        >
+                            <Text className="text-base font-sans-bold text-primary">
+                                No billing history yet
+                            </Text>
+                            <Text className="mt-1 text-center text-sm font-sans-medium text-muted-foreground">
+                                Your recurring plans and upcoming charges will appear here.
+                            </Text>
+                        </View>
+                    </MotionFadeIn>
                 ) : (
-                    <View className="gap-4">
+                    <View className="gap-3.5">
                         {historyItems.map((item, idx) => {
                             const cardColor =
                                 item.color ||
@@ -243,50 +312,53 @@ export default function InsightsScreen() {
                                 : "Scheduled";
 
                             return (
-                                <Pressable
-                                    key={item.id}
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: "/subscriptions/[id]",
-                                            params: { id: item.id },
-                                        })
-                                    }
-                                    accessibilityRole="button"
-                                    className="insights-history-card"
-                                    style={{ backgroundColor: cardColor }}
-                                >
-                                    <View className="insights-history-icon-box">
-                                        <Image
-                                            source={resolveSubscriptionIcon(item.icon)}
-                                            className="insights-history-icon"
-                                            resizeMode="contain"
-                                        />
-                                    </View>
+                                <MotionFadeIn key={item.id} index={idx}>
+                                    <AnimatedPressable
+                                        onPress={() =>
+                                            router.push({
+                                                pathname: "/subscriptions/[id]",
+                                                params: { id: item.id },
+                                            })
+                                        }
+                                        haptic="light"
+                                        scaleTo={0.975}
+                                        accessibilityRole="button"
+                                        className="insights-history-card"
+                                        style={[{ backgroundColor: cardColor }, shadows.card]}
+                                    >
+                                        <View className="insights-history-icon-box">
+                                            <Image
+                                                source={resolveSubscriptionIcon(item.icon)}
+                                                className="insights-history-icon"
+                                                resizeMode="contain"
+                                            />
+                                        </View>
 
-                                    <View className="mx-3.5 min-w-0 flex-1">
-                                        <Text
-                                            className="insights-history-name"
-                                            numberOfLines={1}
-                                        >
-                                            {item.name}
-                                        </Text>
-                                        <Text
-                                            className="insights-history-date"
-                                            numberOfLines={1}
-                                        >
-                                            {displayDate}
-                                        </Text>
-                                    </View>
+                                        <View className="mx-3.5 min-w-0 flex-1">
+                                            <Text
+                                                className="insights-history-name"
+                                                numberOfLines={1}
+                                            >
+                                                {item.name}
+                                            </Text>
+                                            <Text
+                                                className="insights-history-date"
+                                                numberOfLines={1}
+                                            >
+                                                {displayDate}
+                                            </Text>
+                                        </View>
 
-                                    <View className="items-end">
-                                        <Text className="insights-history-price">
-                                            {formatCurrency(item.price, item.currency)}
-                                        </Text>
-                                        <Text className="insights-history-cycle">
-                                            {formatBillingCadence(item.billing)}
-                                        </Text>
-                                    </View>
-                                </Pressable>
+                                        <View className="items-end">
+                                            <Text className="insights-history-price">
+                                                {formatCurrency(item.price, item.currency)}
+                                            </Text>
+                                            <Text className="insights-history-cycle">
+                                                {formatBillingCadence(item.billing)}
+                                            </Text>
+                                        </View>
+                                    </AnimatedPressable>
+                                </MotionFadeIn>
                             );
                         })}
                     </View>

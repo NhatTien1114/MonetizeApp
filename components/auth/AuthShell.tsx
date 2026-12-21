@@ -1,4 +1,5 @@
-import { colors } from "@/constants/theme";
+import { MotionFadeIn } from "@/components/motion/MotionPrimitives";
+import { colors, shadows } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { styled } from "nativewind";
 import type { ReactNode } from "react";
@@ -35,40 +36,48 @@ export function AuthShell({
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    <View className="auth-brand-block">
-                        <View className="auth-logo-wrap" accessibilityRole="header">
-                            <View className="auth-logo-mark">
-                                <Text className="auth-logo-mark-text">R</Text>
+                    <MotionFadeIn delay={0}>
+                        <View className="auth-brand-block">
+                            <View className="auth-logo-wrap" accessibilityRole="header">
+                                <View className="auth-logo-mark" style={shadows.accent}>
+                                    <Text className="auth-logo-mark-text">R</Text>
+                                </View>
+                                <View>
+                                    <Text className="auth-wordmark">Recurly</Text>
+                                    <Text className="auth-wordmark-sub">Smart Billing</Text>
+                                </View>
                             </View>
-                            <View>
-                                <Text className="auth-wordmark">Recurly</Text>
-                                <Text className="auth-wordmark-sub">Smart Billing</Text>
-                            </View>
+
+                            <Text className="auth-title">{title}</Text>
+                            <Text className="auth-subtitle">{subtitle}</Text>
+
+                            {emailPill ? (
+                                <View className="auth-email-pill">
+                                    <Text className="auth-email-pill-text" numberOfLines={1}>
+                                        {emailPill}
+                                    </Text>
+                                </View>
+                            ) : null}
                         </View>
+                    </MotionFadeIn>
 
-                        <Text className="auth-title">{title}</Text>
-                        <Text className="auth-subtitle">{subtitle}</Text>
-
-                        {emailPill ? (
-                            <View className="auth-email-pill">
-                                <Text className="auth-email-pill-text" numberOfLines={1}>
-                                    {emailPill}
-                                </Text>
-                            </View>
-                        ) : null}
-                    </View>
-
-                    <View className="auth-card">{children}</View>
+                    <MotionFadeIn delay={70}>
+                        <View className="auth-card" style={shadows.card}>
+                            {children}
+                        </View>
+                    </MotionFadeIn>
 
                     {trustCopy ? (
-                        <View className="auth-trust-row">
-                            <Ionicons
-                                name="shield-checkmark-outline"
-                                size={15}
-                                color={colors.mutedForeground}
-                            />
-                            <Text className="auth-trust-text">{trustCopy}</Text>
-                        </View>
+                        <MotionFadeIn delay={130} distance={8}>
+                            <View className="auth-trust-row">
+                                <Ionicons
+                                    name="shield-checkmark-outline"
+                                    size={15}
+                                    color={colors.mutedForeground}
+                                />
+                                <Text className="auth-trust-text">{trustCopy}</Text>
+                            </View>
+                        </MotionFadeIn>
                     ) : null}
                 </ScrollView>
             </KeyboardAvoidingView>

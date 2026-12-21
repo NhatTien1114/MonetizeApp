@@ -1,8 +1,12 @@
 import { AuthBanner } from "@/components/auth/AuthBanner";
+import {
+    AnimatedPressable,
+    MotionFadeIn,
+    SkeletonBlock,
+} from "@/components/motion/MotionPrimitives";
 import SubscriptionCard from "@/components/SubscriptionCard";
 import { SubscriptionFormModal } from "@/components/SubscriptionFormModal";
-import { icons } from "@/constants/icons";
-import { colors } from "@/constants/theme";
+import { colors, shadows } from "@/constants/theme";
 import { useSubscriptions } from "@/contexts/SubscriptionsContext";
 import {
     ApiError,
@@ -19,10 +23,8 @@ import { useRouter } from "expo-router";
 import { styled } from "nativewind";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
     Alert,
     FlatList,
-    Image,
     Platform,
     Pressable,
     RefreshControl,
@@ -66,6 +68,7 @@ export default function SubscriptionsScreen() {
     const [billingFilter, setBillingFilter] = useState<BillingCycle | undefined>();
     const [searchText, setSearchText] = useState("");
     const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [searchFocused, setSearchFocused] = useState(false);
 
     const [items, setItems] = useState<ApiSubscription[]>(allSubscriptions);
     const [isFiltering, setIsFiltering] = useState(false);
@@ -167,14 +170,14 @@ export default function SubscriptionsScreen() {
             if (hasActiveFilter) {
                 await loadFiltered(true);
             }
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         } catch (err) {
             setError(
                 err instanceof ApiError
                     ? err.message
                     : "Unable to cancel this subscription right now."
             );
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => { });
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
         } finally {
             setCancellingId(null);
         }
@@ -209,46 +212,65 @@ export default function SubscriptionsScreen() {
         <SafeAreaView className="flex-1 bg-background">
             <FlatList
                 ListHeaderComponent={
-                    <View className="mb-4 gap-4">
-                        <View className="topbar">
-                            <Pressable
-                                onPress={() => router.push("/(tabs)")}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel="Back to Home"
-                                className="insights-circle-btn"
-                            >
-                                <Ionicons name="chevron-back" size={20} color={colors.primary} />
-                            </Pressable>
-                            <View>
-                                <Text className="topbar-title">
-                                    Subscriptions
-                                </Text>
-                                <Text className="settings-subtitle">
-                                    {items.length}{" "}
-                                    {items.length === 1 ? "subscription" : "subscriptions"}
-                                </Text>
+                    <View className="mb-4 gap-3.5">
+                        <MotionFadeIn delay={0} distance={10}>
+                            <View className="topbar">
+                                <AnimatedPressable
+                                    onPress={() => router.push("/(tabs)")}
+                                    haptic="selection"
+                                    scaleTo={0.92}
+                                    hitSlop={8}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Back to Home"
+                                    className="insights-circle-btn"
+                                >
+                                    <Ionicons
+                                        name="chevron-back"
+                                        size={20}
+                                        color={colors.primary}
+                                    />
+                                </AnimatedPressable>
+
+                                <View className="items-center">
+                                    <Text className="insights-topbar-title">Subscriptions</Text>
+                                    <Text className="text-xs font-sans-semibold text-muted-foreground">
+                                        {items.length}{" "}
+                                        {items.length === 1 ? "plan tracked" : "plans tracked"}
+                                    </Text>
+                                </View>
+
+                                <AnimatedPressable
+                                    onPress={() => setIsAddModalVisible(true)}
+                                    haptic="light"
+                                    scaleTo={0.92}
+                                    hitSlop={8}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Add subscription"
+                                    className="home-add-btn"
+                                    style={shadows.card}
+                                >
+                                    <Ionicons name="add" size={22} color={colors.background} />
+                                </AnimatedPressable>
                             </View>
+                        </MotionFadeIn>
 
-                            <Pressable
-                                onPress={() => setIsAddModalVisible(true)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel="Add subscription"
-                            >
-                                <Image source={icons.add} className="home-add-icon" />
-                            </Pressable>
-                        </View>
-
-                        <View className="auth-input-wrap">
+                        <View
+                            className={clsx(
+                                "auth-input-wrap bg-card",
+                                searchFocused && "auth-input-wrap-focused"
+                            )}
+                            style={shadows.card}
+                        >
                             <Ionicons
                                 name="search-outline"
                                 size={18}
-                                color={colors.mutedForeground}
+                                color={searchFocused ? colors.accent : colors.mutedForeground}
                             />
                             <TextInput
                                 value={searchText}
                                 onChangeText={setSearchText}
+                                onFocus={() => setSearchFocused(true)}
+                                onBlur={() => setSearchFocused(false)}
                                 placeholder="Search by name, category, plan, card..."
                                 placeholderTextColor={colors.mutedForeground}
                                 selectionColor={colors.accent}
@@ -279,9 +301,11 @@ export default function SubscriptionsScreen() {
                             {STATUS_FILTERS.map((option) => {
                                 const active = statusFilter === option.value;
                                 return (
-                                    <Pressable
+                                    <AnimatedPressable
                                         key={option.label}
                                         onPress={() => setStatusFilter(option.value)}
+                                        haptic="selection"
+                                        scaleTo={0.95}
                                         className={clsx(
                                             "category-chip",
                                             active && "category-chip-active"
@@ -295,7 +319,7 @@ export default function SubscriptionsScreen() {
                                         >
                                             {option.label}
                                         </Text>
-                                    </Pressable>
+                                    </AnimatedPressable>
                                 );
                             })}
                         </ScrollView>
@@ -308,9 +332,11 @@ export default function SubscriptionsScreen() {
                             {BILLING_FILTERS.map((option) => {
                                 const active = billingFilter === option.value;
                                 return (
-                                    <Pressable
+                                    <AnimatedPressable
                                         key={option.label}
                                         onPress={() => setBillingFilter(option.value)}
+                                        haptic="selection"
+                                        scaleTo={0.95}
                                         className={clsx(
                                             "category-chip",
                                             active && "category-chip-active"
@@ -324,7 +350,7 @@ export default function SubscriptionsScreen() {
                                         >
                                             {option.label}
                                         </Text>
-                                    </Pressable>
+                                    </AnimatedPressable>
                                 );
                             })}
                         </ScrollView>
@@ -332,50 +358,55 @@ export default function SubscriptionsScreen() {
                         {combinedError ? (
                             <View className="gap-2">
                                 <AuthBanner variant="error" message={combinedError} />
-                                <Pressable
+                                <AnimatedPressable
                                     onPress={() => void handleRefresh()}
+                                    haptic="light"
                                     className="auth-secondary-button"
                                 >
                                     <Text className="auth-secondary-button-text">
                                         Retry connection
                                     </Text>
-                                </Pressable>
+                                </AnimatedPressable>
                             </View>
                         ) : null}
                     </View>
                 }
                 data={items}
                 keyExtractor={(item) => item.id}
-                renderItem={({ item }) => (
-                    <SubscriptionCard
-                        icon={resolveSubscriptionIcon(item.icon)}
-                        name={item.name}
-                        plan={item.plan ?? undefined}
-                        category={item.category ?? undefined}
-                        paymentMethod={item.paymentMethod ?? undefined}
-                        status={item.status}
-                        startDate={item.startDate}
-                        price={item.price}
-                        currency={item.currency}
-                        billing={item.billing}
-                        renewalDate={item.renewalDate}
-                        color={item.color ?? undefined}
-                        expanded={expandedId === item.id}
-                        isCancelling={cancellingId === item.id}
-                        onPress={() =>
-                            setExpandedId((current) => (current === item.id ? null : item.id))
-                        }
-                        onDetailsPress={() =>
-                            router.push({
-                                pathname: "/subscriptions/[id]",
-                                params: { id: item.id },
-                            })
-                        }
-                        onCancelPress={() => handleCancelPress(item.id, item.name)}
-                    />
+                renderItem={({ item, index }) => (
+                    <MotionFadeIn index={index}>
+                        <SubscriptionCard
+                            icon={resolveSubscriptionIcon(item.icon)}
+                            name={item.name}
+                            plan={item.plan ?? undefined}
+                            category={item.category ?? undefined}
+                            paymentMethod={item.paymentMethod ?? undefined}
+                            status={item.status}
+                            startDate={item.startDate}
+                            price={item.price}
+                            currency={item.currency}
+                            billing={item.billing}
+                            renewalDate={item.renewalDate}
+                            color={item.color ?? undefined}
+                            expanded={expandedId === item.id}
+                            isCancelling={cancellingId === item.id}
+                            onPress={() =>
+                                setExpandedId((current) =>
+                                    current === item.id ? null : item.id
+                                )
+                            }
+                            onDetailsPress={() =>
+                                router.push({
+                                    pathname: "/subscriptions/[id]",
+                                    params: { id: item.id },
+                                })
+                            }
+                            onCancelPress={() => handleCancelPress(item.id, item.name)}
+                        />
+                    </MotionFadeIn>
                 )}
                 extraData={`${expandedId ?? ""}-${cancellingId ?? ""}`}
-                ItemSeparatorComponent={() => <View className="h-4" />}
+                ItemSeparatorComponent={() => <View className="h-3.5" />}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl
@@ -387,46 +418,69 @@ export default function SubscriptionsScreen() {
                 }
                 ListEmptyComponent={
                     isListLoading ? (
-                        <View className="items-center py-10">
-                            <ActivityIndicator size="small" color={colors.accent} />
+                        <View className="gap-3.5 py-2">
+                            <SkeletonBlock height={84} borderRadius={24} />
+                            <SkeletonBlock height={84} borderRadius={24} />
+                            <SkeletonBlock height={84} borderRadius={24} />
                         </View>
                     ) : combinedError ? undefined : (
-                        <View className="items-center rounded-3xl border border-border bg-card p-6">
-                            <Text className="text-base font-sans-bold text-primary">
-                                {hasActiveFilter
-                                    ? "No matching subscriptions"
-                                    : "No subscriptions yet"}
-                            </Text>
-                            <Text className="mt-1 text-center text-sm font-sans-medium text-muted-foreground">
-                                {hasActiveFilter
-                                    ? "Try clearing your filters or searching another keyword."
-                                    : "Add your first subscription to start tracking renewals."}
-                            </Text>
-                            {hasActiveFilter ? (
-                                <Pressable
-                                    onPress={() => {
-                                        setStatusFilter(undefined);
-                                        setBillingFilter(undefined);
-                                        setSearchText("");
-                                    }}
-                                    className="auth-secondary-button mt-4 w-full"
-                                >
-                                    <Text className="auth-secondary-button-text">
-                                        Reset filters
-                                    </Text>
-                                </Pressable>
-                            ) : (
-                                <Pressable
-                                    onPress={() => setIsAddModalVisible(true)}
-                                    className="auth-button mt-4 w-full"
-                                >
-                                    <Text className="auth-button-text">Add subscription</Text>
-                                </Pressable>
-                            )}
-                        </View>
+                        <MotionFadeIn delay={50}>
+                            <View
+                                className="items-center rounded-3xl border border-border bg-card p-6"
+                                style={shadows.card}
+                            >
+                                <View className="mb-3 size-12 items-center justify-center rounded-2xl bg-muted">
+                                    <Ionicons
+                                        name={
+                                            hasActiveFilter
+                                                ? "search-outline"
+                                                : "layers-outline"
+                                        }
+                                        size={22}
+                                        color={colors.primary}
+                                    />
+                                </View>
+                                <Text className="text-base font-sans-bold text-primary">
+                                    {hasActiveFilter
+                                        ? "No matching subscriptions"
+                                        : "No subscriptions yet"}
+                                </Text>
+                                <Text className="mt-1 text-center text-sm font-sans-medium text-muted-foreground">
+                                    {hasActiveFilter
+                                        ? "Try clearing your filters or searching another keyword."
+                                        : "Add your first subscription to start tracking renewals."}
+                                </Text>
+                                {hasActiveFilter ? (
+                                    <AnimatedPressable
+                                        onPress={() => {
+                                            setStatusFilter(undefined);
+                                            setBillingFilter(undefined);
+                                            setSearchText("");
+                                        }}
+                                        haptic="selection"
+                                        containerStyle={{ width: "100%" }}
+                                        className="auth-secondary-button mt-4 w-full"
+                                    >
+                                        <Text className="auth-secondary-button-text">
+                                            Reset filters
+                                        </Text>
+                                    </AnimatedPressable>
+                                ) : (
+                                    <AnimatedPressable
+                                        onPress={() => setIsAddModalVisible(true)}
+                                        haptic="light"
+                                        containerStyle={{ width: "100%" }}
+                                        className="auth-button mt-4 w-full"
+                                        style={shadows.accent}
+                                    >
+                                        <Text className="auth-button-text">Add subscription</Text>
+                                    </AnimatedPressable>
+                                )}
+                            </View>
+                        </MotionFadeIn>
                     )
                 }
-                contentContainerClassName="px-5 pt-5 pb-30"
+                contentContainerClassName="px-5 pt-4 pb-30"
             />
 
             <SubscriptionFormModal

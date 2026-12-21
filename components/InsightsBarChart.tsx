@@ -1,7 +1,16 @@
-import { colors } from "@/constants/theme";
+import { colors, motion, shadows } from "@/constants/theme";
 import { clsx } from "clsx";
+import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Animated, {
+    useAnimatedStyle,
+    useReducedMotion,
+    useSharedValue,
+    withDelay,
+    withSpring,
+    ZoomIn,
+} from "react-native-reanimated";
 
 export interface WeekdaySpendPoint {
     key: string;
@@ -57,9 +66,62 @@ function computeNiceMax(rawMax: number): number {
     return niceNormalized * magnitude;
 }
 
+function AnimatedBar({
+    targetHeight,
+    index,
+    isSelected,
+    hasValue,
+}: {
+    targetHeight: number;
+    index: number;
+    isSelected: boolean;
+    hasValue: boolean;
+}) {
+    const reducedMotion = useReducedMotion();
+    const height = useSharedValue(reducedMotion ? targetHeight : MIN_BAR_HEIGHT);
+
+    useEffect(() => {
+        if (reducedMotion) {
+            height.value = targetHeight;
+            return;
+        }
+        height.value = withDelay(
+            index * 45,
+            withSpring(targetHeight, {
+                damping: 16,
+                stiffness: 160,
+                mass: 0.9,
+            })
+        );
+    }, [targetHeight, index, reducedMotion, height]);
+
+    const animatedStyle = useAnimatedStyle(() => ({
+        height: height.value,
+    }));
+
+    return (
+        <Animated.View
+            style={[
+                {
+                    width: 12,
+                    borderRadius: 999,
+                    backgroundColor: isSelected
+                        ? colors.accent
+                        : hasValue
+                            ? colors.primary
+                            : "rgba(8, 17, 38, 0.2)",
+                },
+                animatedStyle,
+            ]}
+        />
+    );
+}
+
 export function InsightsBarChart({ data, currency }: InsightsBarChartProps) {
+    const reducedMotion = useReducedMotion();
+
     const peakIndex = useMemo(() => {
-        let bestIdx = 3; // Default Thu when all zero, matching visual balance
+        let bestIdx = 3;
         let bestVal = -1;
         data.forEach((point, idx) => {
             if (point.amount > bestVal) {
@@ -86,13 +148,20 @@ export function InsightsBarChart({ data, currency }: InsightsBarChartProps) {
         [scaleMax]
     );
 
+    const handleSelect = (index: number) => {
+        if (index !== selectedIndex) {
+            Haptics.selectionAsync().catch(() => {});
+            setSelectedIndex(index);
+        }
+    };
+
     return (
-        <View className="insights-chart-card">
-            <View className="flex-row pt-7">
+        <View className="insights-chart-card" style={shadows.card}>
+            <View className="flex-row pt-8">
                 {/* Y-axis ticks */}
                 <View
                     style={{ height: CHART_HEIGHT }}
-                    className="mr-3 w-9 justify-between items-end"
+                    className="mr-3 w-9 items-end justify-between"
                 >
                     {yTicks.map((tick, idx) => (
                         <Text
@@ -125,7 +194,7 @@ export function InsightsBarChart({ data, currency }: InsightsBarChartProps) {
                         ))}
                     </View>
 
-                    {/* 7 weekday bars */}
+                    {/* 7 animated weekday bars */}
                     <View
                         style={{ height: CHART_HEIGHT }}
                         className="flex-row items-end justify-between px-1"
@@ -141,19 +210,29 @@ export function InsightsBarChart({ data, currency }: InsightsBarChartProps) {
                             return (
                                 <Pressable
                                     key={point.key}
-                                    onPress={() => setSelectedIndex(index)}
+                                    onPress={() => handleSelect(index)}
                                     accessibilityRole="button"
+                                    accessibilityState={{ selected: isSelected }}
                                     accessibilityLabel={`${point.label}: ${formatTooltipAmount(point.amount, currency)}`}
                                     style={{ overflow: "visible", zIndex: isSelected ? 10 : 1 }}
                                     className="relative h-full flex-1 items-center justify-end"
                                 >
                                     {isSelected ? (
-                                        <View
+                                        <Animated.View
+                                            key={`tip-${point.key}-${point.amount}`}
+                                            entering={
+                                                reducedMotion
+                                                    ? undefined
+                                                    : ZoomIn.duration(180)
+                                                          .springify()
+                                                          .damping(motion.springSnappy.damping)
+                                                          .stiffness(motion.springSnappy.stiffness)
+                                            }
                                             pointerEvents="none"
                                             style={{
                                                 position: "absolute",
-                                                bottom: barHeight + 8,
-                                                minWidth: 72,
+                                                bottom: barHeight + 10,
+                                                minWidth: 74,
                                                 alignItems: "center",
                                             }}
                                         >
@@ -161,9 +240,9 @@ export function InsightsBarChart({ data, currency }: InsightsBarChartProps) {
                                                 className="rounded-xl bg-white px-2.5 py-1"
                                                 style={{
                                                     shadowColor: colors.primary,
-                                                    shadowOpacity: 0.1,
-                                                    shadowRadius: 6,
-                                                    shadowOffset: { width: 0, height: 2 },
+                                                    shadowOpacity: 0.12,
+                                                    shadowRadius: 8,
+                                                    shadowOffset: { width: 0, height: 3 },
                                                     elevation: 3,
                                                 }}
                                             >
@@ -175,19 +254,14 @@ export function InsightsBarChart({ data, currency }: InsightsBarChartProps) {
                                                 </Text>
                                             </View>
                                             <View className="-mt-1 size-2 rotate-45 bg-white" />
-                                        </View>
+                                        </Animated.View>
                                     ) : null}
 
-                                    <View
-                                        style={{ height: barHeight }}
-                                        className={clsx(
-                                            "w-3 rounded-full",
-                                            isSelected
-                                                ? "bg-accent"
-                                                : point.amount > 0
-                                                    ? "bg-primary"
-                                                    : "bg-primary/20"
-                                        )}
+                                    <AnimatedBar
+                                        targetHeight={barHeight}
+                                        index={index}
+                                        isSelected={isSelected}
+                                        hasValue={point.amount > 0}
                                     />
                                 </Pressable>
                             );
@@ -201,14 +275,15 @@ export function InsightsBarChart({ data, currency }: InsightsBarChartProps) {
                             return (
                                 <Pressable
                                     key={point.key}
-                                    onPress={() => setSelectedIndex(index)}
+                                    onPress={() => handleSelect(index)}
+                                    hitSlop={6}
                                     className="flex-1 items-center"
                                 >
                                     <Text
                                         className={clsx(
                                             "text-xs",
                                             isSelected
-                                                ? "font-sans-bold text-primary"
+                                                ? "font-sans-extrabold text-primary"
                                                 : "font-sans-medium text-muted-foreground"
                                         )}
                                     >

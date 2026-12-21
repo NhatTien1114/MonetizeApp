@@ -1,6 +1,7 @@
-import { colors } from "@/constants/theme";
+import { AnimatedPressable } from "@/components/motion/MotionPrimitives";
+import { colors, shadows } from "@/constants/theme";
 import { clsx } from "clsx";
-import { ActivityIndicator, Pressable, Text } from "react-native";
+import { ActivityIndicator, Text } from "react-native";
 
 interface AuthButtonProps {
     label: string;
@@ -23,9 +24,11 @@ export function AuthButton({
 
     if (variant === "secondary") {
         return (
-            <Pressable
+            <AnimatedPressable
                 onPress={onPress}
                 disabled={isDisabled}
+                haptic="light"
+                scaleTo={0.975}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: isDisabled, busy: loading }}
                 className={clsx(
@@ -39,31 +42,36 @@ export function AuthButton({
                 <Text className="auth-secondary-button-text">
                     {loading && loadingLabel ? loadingLabel : label}
                 </Text>
-            </Pressable>
+            </AnimatedPressable>
         );
     }
 
     if (variant === "ghost") {
         return (
-            <Pressable
+            <AnimatedPressable
                 onPress={onPress}
                 disabled={isDisabled}
+                haptic="selection"
+                scaleTo={0.97}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: isDisabled }}
                 className={clsx("auth-ghost-button", isDisabled && "opacity-50")}
             >
                 <Text className="auth-ghost-button-text">{label}</Text>
-            </Pressable>
+            </AnimatedPressable>
         );
     }
 
     return (
-        <Pressable
+        <AnimatedPressable
             onPress={onPress}
             disabled={isDisabled}
+            haptic="light"
+            scaleTo={0.975}
             accessibilityRole="button"
             accessibilityState={{ disabled: isDisabled, busy: loading }}
+            style={!isDisabled ? shadows.accent : undefined}
             className={clsx(
                 "auth-button",
                 isDisabled && "auth-button-disabled"
@@ -73,6 +81,6 @@ export function AuthButton({
             <Text className="auth-button-text">
                 {loading && loadingLabel ? loadingLabel : label}
             </Text>
-        </Pressable>
+        </AnimatedPressable>
     );
 }

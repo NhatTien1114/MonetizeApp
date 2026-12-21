@@ -1,11 +1,25 @@
-import { colors } from "@/constants/theme";
+import {
+    AnimatedPressable,
+    smoothLayoutTransition,
+} from "@/components/motion/MotionPrimitives";
+import { colors, motion, shadows } from "@/constants/theme";
 import {
     formatCurrency,
     formatStatusLabel,
     formatSubscriptionDateTime,
 } from "@/lib/utils";
+import { Ionicons } from "@expo/vector-icons";
 import { clsx } from "clsx";
+import * as Haptics from "expo-haptics";
+import { useEffect } from "react";
 import { ActivityIndicator, Image, Pressable, Text, View } from "react-native";
+import Animated, {
+    FadeIn,
+    useAnimatedStyle,
+    useReducedMotion,
+    useSharedValue,
+    withSpring,
+} from "react-native-reanimated";
 
 const SubscriptionCard = ({
     name,
@@ -26,119 +40,192 @@ const SubscriptionCard = ({
     startDate,
     status,
 }: SubscriptionCardProps) => {
+    const reducedMotion = useReducedMotion();
     const isCancelled = status?.toLowerCase() === "cancelled";
+    const isPaused = status?.toLowerCase() === "paused";
+
+    const chevronProgress = useSharedValue(expanded ? 1 : 0);
+
+    useEffect(() => {
+        chevronProgress.value = reducedMotion
+            ? expanded
+                ? 1
+                : 0
+            : withSpring(expanded ? 1 : 0, motion.springSnappy);
+    }, [expanded, reducedMotion, chevronProgress]);
+
+    const chevronStyle = useAnimatedStyle(() => ({
+        transform: [{ rotate: `${chevronProgress.value * 180}deg` }],
+    }));
 
     return (
-        <Pressable
-            onPress={onPress}
-            className={clsx("sub-card", expanded ? "sub-card-expanded" : "bg-card")}
-            style={!expanded && color ? { backgroundColor: color } : undefined}
+        <Animated.View
+            layout={reducedMotion ? undefined : smoothLayoutTransition}
+            style={shadows.card}
         >
-            <View className="sub-head">
-                <View className="sub-main">
-                    <Image source={icon} className="sub-icon" />
-                    <View className="sub-copy">
-                        <Text numberOfLines={1} className="sub-title">
-                            {name}
-                        </Text>
-                        <Text numberOfLines={1} ellipsizeMode="tail" className="sub-meta">
-                            {category?.trim() ||
-                                plan?.trim() ||
-                                (renewalDate ? formatSubscriptionDateTime(renewalDate) : "")}
-                        </Text>
+            <Pressable
+                onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    onPress();
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
+                className={clsx("sub-card", expanded ? "sub-card-expanded" : "bg-card")}
+                style={!expanded && color ? { backgroundColor: color } : undefined}
+            >
+                <View className="sub-head">
+                    <View className="sub-main">
+                        <View className="sub-icon-wrap">
+                            <Image source={icon} className="sub-icon" resizeMode="contain" />
+                        </View>
+                        <View className="sub-copy">
+                            <View className="flex-row items-center gap-1.5">
+                                <Text numberOfLines={1} className="sub-title shrink">
+                                    {name}
+                                </Text>
+                                {isCancelled || isPaused ? (
+                                    <View
+                                        className={clsx(
+                                            "rounded-full px-2 py-0.5",
+                                            isCancelled ? "bg-destructive/15" : "bg-primary/12"
+                                        )}
+                                    >
+                                        <Text
+                                            className={clsx(
+                                                "text-[10px] font-sans-bold",
+                                                isCancelled ? "text-destructive" : "text-primary"
+                                            )}
+                                        >
+                                            {formatStatusLabel(status)}
+                                        </Text>
+                                    </View>
+                                ) : null}
+                            </View>
+                            <Text numberOfLines={1} ellipsizeMode="tail" className="sub-meta">
+                                {category?.trim() ||
+                                    plan?.trim() ||
+                                    (renewalDate ? formatSubscriptionDateTime(renewalDate) : "")}
+                            </Text>
+                        </View>
+                    </View>
+
+                    <View className="sub-price-box">
+                        <Text className="sub-price">{formatCurrency(price, currency)}</Text>
+                        <View className="mt-0.5 flex-row items-center gap-1">
+                            <Text className="sub-billing">{billing}</Text>
+                            <Animated.View style={chevronStyle}>
+                                <Ionicons
+                                    name="chevron-down"
+                                    size={14}
+                                    color={colors.primary}
+                                />
+                            </Animated.View>
+                        </View>
                     </View>
                 </View>
 
-                <View className="sub-price-box">
-                    <Text className="sub-price">{formatCurrency(price, currency)}</Text>
-                    <Text className="sub-billing">{billing}</Text>
-                </View>
-            </View>
-
-            {expanded && (
-                <View className="sub-body">
-                    <View className="sub-details">
-                        <View className="sub-row">
-                            <View className="sub-row-copy">
-                                <Text className="sub-label">Payment:</Text>
-                                <Text className="sub-value" numberOfLines={1} ellipsizeMode="tail">
+                {expanded && (
+                    <Animated.View
+                        entering={reducedMotion ? undefined : FadeIn.duration(200)}
+                        className="sub-body"
+                    >
+                        <View className="sub-details">
+                            <View className="sub-row">
+                                <Text className="sub-label">Payment</Text>
+                                <Text
+                                    className="text-right text-sm font-sans-bold text-primary"
+                                    numberOfLines={1}
+                                >
                                     {paymentMethod?.trim() || "Not provided"}
                                 </Text>
                             </View>
-                        </View>
-                        <View className="sub-row">
-                            <View className="sub-row-copy">
-                                <Text className="sub-label">Category:</Text>
-                                <Text className="sub-value" numberOfLines={1} ellipsizeMode="tail">
+                            <View className="sub-row">
+                                <Text className="sub-label">Category</Text>
+                                <Text
+                                    className="text-right text-sm font-sans-bold text-primary"
+                                    numberOfLines={1}
+                                >
                                     {category?.trim() || plan?.trim() || "Uncategorized"}
                                 </Text>
                             </View>
-                        </View>
-                        <View className="sub-row">
-                            <View className="sub-row-copy">
-                                <Text className="sub-label">Started:</Text>
-                                <Text className="sub-value" numberOfLines={1} ellipsizeMode="tail">
+                            <View className="sub-row">
+                                <Text className="sub-label">Started</Text>
+                                <Text
+                                    className="text-right text-sm font-sans-bold text-primary"
+                                    numberOfLines={1}
+                                >
                                     {formatSubscriptionDateTime(startDate)}
                                 </Text>
                             </View>
-                        </View>
-                        <View className="sub-row">
-                            <View className="sub-row-copy">
-                                <Text className="sub-label">Renewal date:</Text>
-                                <Text className="sub-value" numberOfLines={1} ellipsizeMode="tail">
+                            <View className="sub-row">
+                                <Text className="sub-label">Renewal date</Text>
+                                <Text
+                                    className="text-right text-sm font-sans-bold text-primary"
+                                    numberOfLines={1}
+                                >
                                     {formatSubscriptionDateTime(renewalDate)}
                                 </Text>
                             </View>
-                        </View>
-                        <View className="sub-row">
-                            <View className="sub-row-copy">
-                                <Text className="sub-label">Status:</Text>
-                                <Text className="sub-value" numberOfLines={1} ellipsizeMode="tail">
+                            <View className="sub-row">
+                                <Text className="sub-label">Status</Text>
+                                <Text
+                                    className="text-right text-sm font-sans-bold text-primary"
+                                    numberOfLines={1}
+                                >
                                     {formatStatusLabel(status)}
                                 </Text>
                             </View>
                         </View>
-                    </View>
 
-                    <View className="gap-2.5">
-                        {onDetailsPress ? (
-                            <Pressable
-                                onPress={onDetailsPress}
-                                accessibilityRole="button"
-                                className="items-center rounded-full border border-primary/20 bg-background/80 py-3.5"
-                            >
-                                <Text className="font-sans-bold text-primary">
-                                    Manage subscription
-                                </Text>
-                            </Pressable>
-                        ) : null}
+                        <View className="gap-2.5">
+                            {onDetailsPress ? (
+                                <AnimatedPressable
+                                    onPress={onDetailsPress}
+                                    haptic="light"
+                                    scaleTo={0.98}
+                                    accessibilityRole="button"
+                                    className="flex-row items-center justify-center gap-1.5 rounded-2xl border border-primary/15 bg-background/85 py-3.5"
+                                >
+                                    <Text className="text-sm font-sans-bold text-primary">
+                                        Manage subscription
+                                    </Text>
+                                    <Ionicons
+                                        name="arrow-forward"
+                                        size={15}
+                                        color={colors.primary}
+                                    />
+                                </AnimatedPressable>
+                            ) : null}
 
-                        {onCancelPress ? (
-                            <Pressable
-                                onPress={onCancelPress}
-                                disabled={isCancelled || isCancelling}
-                                accessibilityRole="button"
-                                className={clsx(
-                                    "sub-cancel flex-row justify-center gap-2",
-                                    (isCancelled || isCancelling) && "sub-cancel-disabled"
-                                )}
-                            >
-                                {isCancelling ? (
-                                    <ActivityIndicator size="small" color={colors.background} />
-                                ) : null}
-                                <Text className="sub-cancel-text">
-                                    {isCancelled
-                                        ? "Cancelled"
-                                        : isCancelling
-                                            ? "Cancelling..."
-                                            : "Cancel subscription"}
-                                </Text>
-                            </Pressable>
-                        ) : null}
-                    </View>
-                </View>
-            )}
-        </Pressable>
+                            {onCancelPress ? (
+                                <AnimatedPressable
+                                    onPress={onCancelPress}
+                                    disabled={isCancelled || isCancelling}
+                                    haptic="light"
+                                    scaleTo={0.98}
+                                    accessibilityRole="button"
+                                    className={clsx(
+                                        "sub-cancel mt-0 flex-row justify-center gap-2 rounded-2xl",
+                                        (isCancelled || isCancelling) && "sub-cancel-disabled"
+                                    )}
+                                >
+                                    {isCancelling ? (
+                                        <ActivityIndicator size="small" color={colors.background} />
+                                    ) : null}
+                                    <Text className="sub-cancel-text">
+                                        {isCancelled
+                                            ? "Cancelled"
+                                            : isCancelling
+                                                ? "Cancelling..."
+                                                : "Cancel subscription"}
+                                    </Text>
+                                </AnimatedPressable>
+                            ) : null}
+                        </View>
+                    </Animated.View>
+                )}
+            </Pressable>
+        </Animated.View>
     );
 };
 
