@@ -44,8 +44,49 @@ export const components = {
     },
 } as const;
 
+export const shadows = {
+    card: {
+        shadowColor: "#081126",
+        shadowOpacity: 0.06,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 2,
+    },
+    accent: {
+        shadowColor: "#ea7a53",
+        shadowOpacity: 0.28,
+        shadowRadius: 18,
+        shadowOffset: { width: 0, height: 10 },
+        elevation: 6,
+    },
+    floating: {
+        shadowColor: "#081126",
+        shadowOpacity: 0.22,
+        shadowRadius: 20,
+        shadowOffset: { width: 0, height: 10 },
+        elevation: 10,
+    },
+} as const;
+
+export const motion = {
+    springSnappy: {
+        damping: 18,
+        stiffness: 260,
+        mass: 0.85,
+    },
+    springGentle: {
+        damping: 20,
+        stiffness: 170,
+        mass: 0.9,
+    },
+    staggerStepMs: 55,
+    maxStaggerItems: 8,
+} as const;
+
 export const theme = {
     colors,
     spacing,
     components,
+    shadows,
+    motion,
 } as const;

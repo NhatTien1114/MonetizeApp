@@ -202,6 +202,7 @@ export function SubscriptionFormModal({
                 />
 
                 <View className="modal-container">
+                    <View className="modal-handle" />
                     <View className="modal-header">
                         <Text className="modal-title">
                             {isEditMode ? "Edit Subscription" : "Add Subscription"}
