@@ -3,6 +3,7 @@ import { AuthButton } from "@/components/auth/AuthButton";
 import { AuthInput } from "@/components/auth/AuthInput";
 import { icons } from "@/constants/icons";
 import { colors } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
     ApiError,
     type ApiSubscription,
@@ -11,6 +12,11 @@ import {
     type SubscriptionStatus,
     type SubscriptionUpdatePayload,
 } from "@/lib/api";
+import {
+    translateBilling,
+    translateCategory,
+    translateStatus,
+} from "@/lib/i18n";
 import {
     SERVICE_ICON_KEYS,
     SUBSCRIPTION_CATEGORIES,
@@ -49,6 +55,7 @@ export function SubscriptionFormModal({
     onClose,
     onSubmit,
 }: SubscriptionFormModalProps) {
+    const { language, t } = useLanguage();
     const isEditMode = Boolean(initialSubscription);
 
     const [iconKey, setIconKey] = useState<string>("spotify");
@@ -126,14 +133,14 @@ export function SubscriptionFormModal({
 
         let hasError = false;
         if (!trimmedName) {
-            setNameError("Enter a subscription name.");
+            setNameError(t.modal.nameRequired);
             hasError = true;
         } else {
             setNameError(undefined);
         }
 
         if (!normalizedPrice || Number.isNaN(parsedPrice) || parsedPrice < 0) {
-            setPriceError("Enter a valid price (0 or greater).");
+            setPriceError(t.modal.priceRequired);
             hasError = true;
         } else {
             setPriceError(undefined);
@@ -176,7 +183,7 @@ export function SubscriptionFormModal({
                     setFormError(err.message);
                 }
             } else {
-                setFormError("Unable to save subscription right now. Please try again.");
+                setFormError(t.modal.unableToSave);
             }
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
         } finally {
@@ -205,7 +212,7 @@ export function SubscriptionFormModal({
                     <View className="modal-handle" />
                     <View className="modal-header">
                         <Text className="modal-title">
-                            {isEditMode ? "Edit Subscription" : "Add Subscription"}
+                            {isEditMode ? t.modal.editTitle : t.modal.addTitle}
                         </Text>
                         <Pressable
                             onPress={handleDismiss}
@@ -226,7 +233,7 @@ export function SubscriptionFormModal({
                             {formError ? <AuthBanner variant="error" message={formError} /> : null}
 
                             <View className="auth-field">
-                                <Text className="auth-label">Service icon</Text>
+                                <Text className="auth-label">{t.modal.serviceIcon}</Text>
                                 <ScrollView
                                     horizontal
                                     showsHorizontalScrollIndicator={false}
@@ -257,13 +264,13 @@ export function SubscriptionFormModal({
                             </View>
 
                             <AuthInput
-                                label="Subscription name"
+                                label={t.modal.nameLabel}
                                 value={name}
                                 onChangeText={(value) => {
                                     setName(value);
                                     setNameError(undefined);
                                 }}
-                                placeholder="e.g. Spotify, Notion, Claude Pro"
+                                placeholder={t.modal.namePlaceholder}
                                 error={nameError}
                                 editable={!isSubmitting}
                             />
@@ -271,7 +278,7 @@ export function SubscriptionFormModal({
                             <View className="flex-row gap-3">
                                 <View className="flex-1">
                                     <AuthInput
-                                        label="Price"
+                                        label={t.modal.priceLabel}
                                         value={priceText}
                                         onChangeText={(value) => {
                                             setPriceText(value);
@@ -285,7 +292,7 @@ export function SubscriptionFormModal({
                                 </View>
 
                                 <View className="w-32 auth-field">
-                                    <Text className="auth-label">Currency</Text>
+                                    <Text className="auth-label">{t.modal.currencyLabel}</Text>
                                     <View className="picker-row">
                                         {CURRENCIES.map((curr) => {
                                             const active = currency === curr;
@@ -314,7 +321,7 @@ export function SubscriptionFormModal({
                             </View>
 
                             <View className="auth-field">
-                                <Text className="auth-label">Billing cycle</Text>
+                                <Text className="auth-label">{t.modal.billingLabel}</Text>
                                 <View className="picker-row">
                                     {BILLING_CYCLES.map((cycle) => {
                                         const active = billing === cycle;
@@ -333,7 +340,7 @@ export function SubscriptionFormModal({
                                                         active && "picker-option-text-active"
                                                     )}
                                                 >
-                                                    {cycle}
+                                                    {translateBilling(cycle, language)}
                                                 </Text>
                                             </Pressable>
                                         );
@@ -342,7 +349,7 @@ export function SubscriptionFormModal({
                             </View>
 
                             <View className="auth-field">
-                                <Text className="auth-label">Category</Text>
+                                <Text className="auth-label">{t.modal.categoryLabel}</Text>
                                 <View className="category-scroll">
                                     {SUBSCRIPTION_CATEGORIES.map((cat) => {
                                         const active = category === cat;
@@ -361,7 +368,7 @@ export function SubscriptionFormModal({
                                                         active && "category-chip-text-active"
                                                     )}
                                                 >
-                                                    {cat}
+                                                    {translateCategory(cat, language)}
                                                 </Text>
                                             </Pressable>
                                         );
@@ -370,24 +377,24 @@ export function SubscriptionFormModal({
                             </View>
 
                             <AuthInput
-                                label="Plan (optional)"
+                                label={t.modal.planLabel}
                                 value={plan}
                                 onChangeText={setPlan}
-                                placeholder="e.g. Pro Plan, Teams"
+                                placeholder={t.modal.planPlaceholder}
                                 editable={!isSubmitting}
                             />
 
                             <AuthInput
-                                label="Payment method (optional)"
+                                label={t.modal.paymentLabel}
                                 value={paymentMethod}
                                 onChangeText={setPaymentMethod}
-                                placeholder="e.g. Visa ending in 8530"
+                                placeholder={t.modal.paymentPlaceholder}
                                 editable={!isSubmitting}
                             />
 
                             {isEditMode ? (
                                 <View className="auth-field">
-                                    <Text className="auth-label">Status</Text>
+                                    <Text className="auth-label">{t.modal.statusLabel}</Text>
                                     <View className="picker-row">
                                         {STATUS_OPTIONS.map((item) => {
                                             const active = status === item;
@@ -406,7 +413,7 @@ export function SubscriptionFormModal({
                                                             active && "picker-option-text-active"
                                                         )}
                                                     >
-                                                        {item.charAt(0).toUpperCase() + item.slice(1)}
+                                                        {translateStatus(item, language)}
                                                     </Text>
                                                 </Pressable>
                                             );
@@ -416,7 +423,7 @@ export function SubscriptionFormModal({
                             ) : null}
 
                             <View className="auth-field">
-                                <Text className="auth-label">Card accent</Text>
+                                <Text className="auth-label">{t.modal.cardAccent}</Text>
                                 <View className="flex-row gap-3">
                                     {SUBSCRIPTION_COLORS.map((swatch) => {
                                         const selected = color === swatch;
@@ -439,8 +446,10 @@ export function SubscriptionFormModal({
                             </View>
 
                             <AuthButton
-                                label={isEditMode ? "Save changes" : "Add subscription"}
-                                loadingLabel={isEditMode ? "Saving..." : "Adding..."}
+                                label={isEditMode ? t.modal.saveButton : t.modal.addButton}
+                                loadingLabel={
+                                    isEditMode ? t.modal.savingButton : t.modal.addingButton
+                                }
                                 onPress={() => void handleSave()}
                                 loading={isSubmitting}
                             />

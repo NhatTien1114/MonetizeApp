@@ -4,6 +4,7 @@ import { AuthInput, type AuthInputRef } from "@/components/auth/AuthInput";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { CodeInput } from "@/components/auth/CodeInput";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
     type AuthFieldErrors,
     extractSignInErrors,
@@ -35,6 +36,7 @@ type SignInStep =
 
 export default function SignInScreen() {
     const router = useRouter();
+    const { t } = useLanguage();
     const { signIn, errors: clerkErrors, fetchStatus } = useSignIn();
 
     const passwordInputRef = useRef<AuthInputRef>(null);
@@ -205,8 +207,8 @@ export default function SignInScreen() {
                     setBanner({
                         variant: "info",
                         message: isTrustCheck
-                            ? "New device detected. Enter the 6-digit code we emailed you to finish signing in."
-                            : "Enter the 6-digit security code we sent to your email.",
+                            ? t.auth.messages.clientTrustBanner
+                            : t.auth.messages.mfaEmailBanner,
                     });
                     setStep("mfa_email");
                     return;
@@ -245,7 +247,7 @@ export default function SignInScreen() {
                     setResendCooldown(RESEND_COOLDOWN_SECONDS);
                     setBanner({
                         variant: "info",
-                        message: "We emailed you a one-time 6-digit sign-in code.",
+                        message: t.auth.messages.firstFactorEmailBanner,
                     });
                     setStep("first_factor_email");
                     return;
@@ -378,9 +380,9 @@ export default function SignInScreen() {
             const resendMessage =
                 step === "reset_verify"
                     ? resetSafeId
-                        ? `We sent a fresh 6-digit code to ${resetSafeId}.`
-                        : "We sent a fresh 6-digit reset code to your account email."
-                    : `We sent a fresh 6-digit code to ${normalizeEmail(email)}.`;
+                        ? t.auth.messages.resentCodeTo(resetSafeId)
+                        : t.auth.messages.resentResetCodeGeneric
+                    : t.auth.messages.resentCodeTo(normalizeEmail(email));
             setBanner({
                 variant: "success",
                 message: resendMessage,
@@ -461,8 +463,8 @@ export default function SignInScreen() {
             setBanner({
                 variant: "info",
                 message: resetSafeId
-                    ? `Enter the 6-digit reset code sent to ${resetSafeId}.`
-                    : "Enter the 6-digit reset code sent to your account email.",
+                    ? t.auth.messages.resetCodeSentTo(resetSafeId)
+                    : t.auth.messages.resetCodeSentGeneric,
             });
             setStep("reset_verify");
             triggerFeedback("success");
@@ -584,7 +586,7 @@ export default function SignInScreen() {
 
             setBanner({
                 variant: "success",
-                message: "Your password has been updated. Sign in with your new password.",
+                message: t.auth.messages.passwordUpdated,
             });
             setPassword("");
             setStep("credentials");
@@ -605,13 +607,13 @@ export default function SignInScreen() {
     if (step === "mfa_email" || step === "first_factor_email" || step === "mfa_totp") {
         const isTotp = step === "mfa_totp";
         const headingTitle = isTotp
-            ? "Authenticator code"
+            ? t.auth.authenticatorTitle
             : isClientTrust
-                ? "Verify this device"
-                : "Check your email";
+                ? t.auth.verifyDeviceTitle
+                : t.auth.checkEmailTitle;
         const headingSubtitle = isTotp
-            ? "Enter the 6-digit code from your authenticator app to finish signing in"
-            : "Enter the 6-digit verification code we sent to confirm it's really you";
+            ? t.auth.authenticatorSubtitle
+            : t.auth.verifyEmailSignInSubtitle;
 
         return (
             <AuthShell
@@ -627,18 +629,18 @@ export default function SignInScreen() {
                     ) : null}
 
                     <CodeInput
-                        label={isTotp ? "Authenticator code" : "Verification code"}
+                        label={
+                            isTotp
+                                ? t.auth.authenticatorCodeLabel
+                                : t.auth.verificationCodeLabel
+                        }
                         value={code}
                         onChangeText={(nextCode) => {
                             setCode(nextCode);
                             clearFieldError("code");
                         }}
                         error={fieldErrors.code}
-                        helperText={
-                            isTotp
-                                ? "Codes refresh every 30 seconds"
-                                : "Check your inbox or spam folder for a 6-digit code"
-                        }
+                        helperText={isTotp ? t.auth.totpHelper : t.auth.inboxHelper}
                         editable={!isBusy}
                         onComplete={(completedCode) => {
                             void handleVerifySignInCode(completedCode);
@@ -646,8 +648,8 @@ export default function SignInScreen() {
                     />
 
                     <AuthButton
-                        label="Verify & sign in"
-                        loadingLabel="Verifying..."
+                        label={t.auth.verifyAndSignIn}
+                        loadingLabel={t.auth.verifying}
                         onPress={() => void handleVerifySignInCode()}
                         loading={isBusy}
                         disabled={code.length < 6}
@@ -658,10 +660,10 @@ export default function SignInScreen() {
                             variant="secondary"
                             label={
                                 resendCooldown > 0
-                                    ? `Resend code in ${resendCooldown}s`
-                                    : "Resend verification code"
+                                    ? t.auth.resendIn(resendCooldown)
+                                    : t.auth.resendVerificationCode
                             }
-                            loadingLabel="Sending new code..."
+                            loadingLabel={t.auth.sendingNewCode}
                             onPress={() => void handleResendCode()}
                             loading={isResending}
                             disabled={isBusy || resendCooldown > 0}
@@ -670,7 +672,7 @@ export default function SignInScreen() {
 
                     <AuthButton
                         variant="ghost"
-                        label="Use a different account"
+                        label={t.auth.useDifferentAccount}
                         onPress={() => void handleResetToCredentials()}
                         disabled={isBusy}
                     />
@@ -682,8 +684,8 @@ export default function SignInScreen() {
     if (step === "reset_email") {
         return (
             <AuthShell
-                title="Reset password"
-                subtitle="Enter your account email and we'll send a 6-digit recovery code"
+                title={t.auth.resetPasswordTitle}
+                subtitle={t.auth.resetPasswordSubtitle}
             >
                 <View className="auth-form">
                     {fieldErrors.form ? (
@@ -693,13 +695,13 @@ export default function SignInScreen() {
                     ) : null}
 
                     <AuthInput
-                        label="Email"
+                        label={t.auth.emailLabel}
                         value={email}
                         onChangeText={(value) => {
                             setEmail(value);
                             clearFieldError("email");
                         }}
-                        placeholder="Enter your email"
+                        placeholder={t.auth.emailPlaceholder}
                         autoCapitalize="none"
                         autoCorrect={false}
                         keyboardType="email-address"
@@ -712,15 +714,15 @@ export default function SignInScreen() {
                     />
 
                     <AuthButton
-                        label="Send reset code"
-                        loadingLabel="Sending code..."
+                        label={t.auth.sendResetCode}
+                        loadingLabel={t.auth.sendingCode}
                         onPress={() => void handleSendResetCode()}
                         loading={isBusy}
                     />
 
                     <AuthButton
                         variant="ghost"
-                        label="Back to sign in"
+                        label={t.auth.backToSignIn}
                         onPress={() => void handleResetToCredentials()}
                         disabled={isBusy}
                     />
@@ -733,8 +735,8 @@ export default function SignInScreen() {
         const resetSafeId = getResetEmailSafeIdentifier();
         return (
             <AuthShell
-                title="Enter reset code"
-                subtitle="Confirm your email with the 6-digit recovery code we sent"
+                title={t.auth.enterResetCodeTitle}
+                subtitle={t.auth.enterResetCodeSubtitle}
                 emailPill={resetSafeId}
             >
                 <View className="auth-form">
@@ -745,14 +747,14 @@ export default function SignInScreen() {
                     ) : null}
 
                     <CodeInput
-                        label="Recovery code"
+                        label={t.auth.recoveryCodeLabel}
                         value={code}
                         onChangeText={(nextCode) => {
                             setCode(nextCode);
                             clearFieldError("code");
                         }}
                         error={fieldErrors.code}
-                        helperText="Enter the 6-digit code from your email"
+                        helperText={t.auth.resetCodeHelper}
                         editable={!isBusy}
                         onComplete={(completedCode) => {
                             void handleVerifyResetCode(completedCode);
@@ -760,8 +762,8 @@ export default function SignInScreen() {
                     />
 
                     <AuthButton
-                        label="Verify code"
-                        loadingLabel="Verifying..."
+                        label={t.auth.verifyCode}
+                        loadingLabel={t.auth.verifying}
                         onPress={() => void handleVerifyResetCode()}
                         loading={isBusy}
                         disabled={code.length < 6}
@@ -771,10 +773,10 @@ export default function SignInScreen() {
                         variant="secondary"
                         label={
                             resendCooldown > 0
-                                ? `Resend code in ${resendCooldown}s`
-                                : "Resend reset code"
+                                ? t.auth.resendIn(resendCooldown)
+                                : t.auth.resendResetCode
                         }
-                        loadingLabel="Sending new code..."
+                        loadingLabel={t.auth.sendingNewCode}
                         onPress={() => void handleResendCode()}
                         loading={isResending}
                         disabled={isBusy || resendCooldown > 0}
@@ -782,7 +784,7 @@ export default function SignInScreen() {
 
                     <AuthButton
                         variant="ghost"
-                        label="Back to sign in"
+                        label={t.auth.backToSignIn}
                         onPress={() => void handleResetToCredentials()}
                         disabled={isBusy}
                     />
@@ -795,8 +797,8 @@ export default function SignInScreen() {
         const resetSafeId = getResetEmailSafeIdentifier();
         return (
             <AuthShell
-                title="Set new password"
-                subtitle="Choose a strong new password to protect your Recurly account"
+                title={t.auth.setNewPasswordTitle}
+                subtitle={t.auth.setNewPasswordSubtitle}
                 emailPill={resetSafeId}
             >
                 <View className="auth-form">
@@ -806,13 +808,13 @@ export default function SignInScreen() {
 
                     <View className="gap-2">
                         <AuthInput
-                            label="New password"
+                            label={t.auth.newPasswordLabel}
                             value={newPassword}
                             onChangeText={(value) => {
                                 setNewPassword(value);
                                 clearFieldError("password");
                             }}
-                            placeholder="Create a new password"
+                            placeholder={t.auth.newPasswordPlaceholder}
                             isPassword
                             autoCapitalize="none"
                             autoCorrect={false}
@@ -828,13 +830,13 @@ export default function SignInScreen() {
 
                     <AuthInput
                         ref={confirmPasswordInputRef}
-                        label="Confirm new password"
+                        label={t.auth.confirmNewPasswordLabel}
                         value={confirmNewPassword}
                         onChangeText={(value) => {
                             setConfirmNewPassword(value);
                             clearFieldError("confirmPassword");
                         }}
-                        placeholder="Re-enter your new password"
+                        placeholder={t.auth.confirmNewPasswordPlaceholder}
                         isPassword
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -847,15 +849,15 @@ export default function SignInScreen() {
                     />
 
                     <AuthButton
-                        label="Update password"
-                        loadingLabel="Updating password..."
+                        label={t.auth.updatePassword}
+                        loadingLabel={t.auth.updatingPassword}
                         onPress={() => void handleSubmitNewPassword()}
                         loading={isBusy}
                     />
 
                     <AuthButton
                         variant="ghost"
-                        label="Back to sign in"
+                        label={t.auth.backToSignIn}
                         onPress={() => void handleResetToCredentials()}
                         disabled={isBusy}
                     />
@@ -866,8 +868,8 @@ export default function SignInScreen() {
 
     return (
         <AuthShell
-            title="Welcome back"
-            subtitle="Sign in to continue managing your subscriptions"
+            title={t.auth.signInTitle}
+            subtitle={t.auth.signInSubtitle}
         >
             <View className="auth-form">
                 {fieldErrors.form ? (
@@ -877,13 +879,13 @@ export default function SignInScreen() {
                 ) : null}
 
                 <AuthInput
-                    label="Email"
+                    label={t.auth.emailLabel}
                     value={email}
                     onChangeText={(value) => {
                         setEmail(value);
                         clearFieldError("email");
                     }}
-                    placeholder="Enter your email"
+                    placeholder={t.auth.emailPlaceholder}
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="email-address"
@@ -897,15 +899,15 @@ export default function SignInScreen() {
 
                 <AuthInput
                     ref={passwordInputRef}
-                    label="Password"
-                    labelActionText="Forgot password?"
+                    label={t.auth.passwordLabel}
+                    labelActionText={t.auth.forgotPassword}
                     onLabelActionPress={() => void handleOpenForgotPassword()}
                     value={password}
                     onChangeText={(value) => {
                         setPassword(value);
                         clearFieldError("password");
                     }}
-                    placeholder="Enter your password"
+                    placeholder={t.auth.passwordPlaceholder}
                     isPassword
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -918,18 +920,18 @@ export default function SignInScreen() {
                 />
 
                 <AuthButton
-                    label="Sign in"
-                    loadingLabel="Signing in..."
+                    label={t.auth.signInButton}
+                    loadingLabel={t.auth.signingIn}
                     onPress={() => void handleSignInSubmit()}
                     loading={isBusy}
                 />
             </View>
 
             <View className="auth-link-row">
-                <Text className="auth-link-copy">New to Recurly?</Text>
+                <Text className="auth-link-copy">{t.auth.newToRecurly}</Text>
                 <Link href="/(auth)/sign-up" replace asChild>
                     <Text className="auth-link" accessibilityRole="link">
-                        Create an account
+                        {t.auth.createAnAccount}
                     </Text>
                 </Link>
             </View>

@@ -3,11 +3,13 @@ import {
     smoothLayoutTransition,
 } from "@/components/motion/MotionPrimitives";
 import { colors, motion, shadows } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
-    formatCurrency,
-    formatStatusLabel,
-    formatSubscriptionDateTime,
-} from "@/lib/utils";
+    translateBilling,
+    translateCategory,
+    translateStatus,
+} from "@/lib/i18n";
+import { formatCurrency, formatSubscriptionDateTime } from "@/lib/utils";
 import { Ionicons } from "@expo/vector-icons";
 import { clsx } from "clsx";
 import * as Haptics from "expo-haptics";
@@ -40,6 +42,7 @@ const SubscriptionCard = ({
     startDate,
     status,
 }: SubscriptionCardProps) => {
+    const { language, t } = useLanguage();
     const reducedMotion = useReducedMotion();
     const isCancelled = status?.toLowerCase() === "cancelled";
     const isPaused = status?.toLowerCase() === "paused";
@@ -57,6 +60,10 @@ const SubscriptionCard = ({
     const chevronStyle = useAnimatedStyle(() => ({
         transform: [{ rotate: `${chevronProgress.value * 180}deg` }],
     }));
+
+    const translatedCategory = category?.trim()
+        ? translateCategory(category, language)
+        : plan?.trim() || (renewalDate ? formatSubscriptionDateTime(renewalDate) : "");
 
     return (
         <Animated.View
@@ -96,15 +103,13 @@ const SubscriptionCard = ({
                                                 isCancelled ? "text-destructive" : "text-primary"
                                             )}
                                         >
-                                            {formatStatusLabel(status)}
+                                            {translateStatus(status, language)}
                                         </Text>
                                     </View>
                                 ) : null}
                             </View>
                             <Text numberOfLines={1} ellipsizeMode="tail" className="sub-meta">
-                                {category?.trim() ||
-                                    plan?.trim() ||
-                                    (renewalDate ? formatSubscriptionDateTime(renewalDate) : "")}
+                                {translatedCategory}
                             </Text>
                         </View>
                     </View>
@@ -112,7 +117,9 @@ const SubscriptionCard = ({
                     <View className="sub-price-box">
                         <Text className="sub-price">{formatCurrency(price, currency)}</Text>
                         <View className="mt-0.5 flex-row items-center gap-1">
-                            <Text className="sub-billing">{billing}</Text>
+                            <Text className="sub-billing">
+                                {translateBilling(billing, language)}
+                            </Text>
                             <Animated.View style={chevronStyle}>
                                 <Ionicons
                                     name="chevron-down"
@@ -131,48 +138,54 @@ const SubscriptionCard = ({
                     >
                         <View className="sub-details">
                             <View className="sub-row">
-                                <Text className="sub-label">Payment</Text>
+                                <Text className="sub-label">{t.card.payment}</Text>
                                 <Text
                                     className="text-right text-sm font-sans-bold text-primary"
                                     numberOfLines={1}
                                 >
-                                    {paymentMethod?.trim() || "Not provided"}
+                                    {paymentMethod?.trim() || t.common.notProvided}
                                 </Text>
                             </View>
                             <View className="sub-row">
-                                <Text className="sub-label">Category</Text>
+                                <Text className="sub-label">{t.card.category}</Text>
                                 <Text
                                     className="text-right text-sm font-sans-bold text-primary"
                                     numberOfLines={1}
                                 >
-                                    {category?.trim() || plan?.trim() || "Uncategorized"}
+                                    {category?.trim()
+                                        ? translateCategory(category, language)
+                                        : plan?.trim() || t.common.uncategorized}
                                 </Text>
                             </View>
                             <View className="sub-row">
-                                <Text className="sub-label">Started</Text>
+                                <Text className="sub-label">{t.card.started}</Text>
                                 <Text
                                     className="text-right text-sm font-sans-bold text-primary"
                                     numberOfLines={1}
                                 >
-                                    {formatSubscriptionDateTime(startDate)}
+                                    {startDate
+                                        ? formatSubscriptionDateTime(startDate)
+                                        : t.common.notProvided}
                                 </Text>
                             </View>
                             <View className="sub-row">
-                                <Text className="sub-label">Renewal date</Text>
+                                <Text className="sub-label">{t.card.renewalDate}</Text>
                                 <Text
                                     className="text-right text-sm font-sans-bold text-primary"
                                     numberOfLines={1}
                                 >
-                                    {formatSubscriptionDateTime(renewalDate)}
+                                    {renewalDate
+                                        ? formatSubscriptionDateTime(renewalDate)
+                                        : t.common.notProvided}
                                 </Text>
                             </View>
                             <View className="sub-row">
-                                <Text className="sub-label">Status</Text>
+                                <Text className="sub-label">{t.card.status}</Text>
                                 <Text
                                     className="text-right text-sm font-sans-bold text-primary"
                                     numberOfLines={1}
                                 >
-                                    {formatStatusLabel(status)}
+                                    {translateStatus(status, language)}
                                 </Text>
                             </View>
                         </View>
@@ -187,7 +200,7 @@ const SubscriptionCard = ({
                                     className="flex-row items-center justify-center gap-1.5 rounded-2xl border border-primary/15 bg-background/85 py-3.5"
                                 >
                                     <Text className="text-sm font-sans-bold text-primary">
-                                        Manage subscription
+                                        {t.card.manageSubscription}
                                     </Text>
                                     <Ionicons
                                         name="arrow-forward"
@@ -214,10 +227,10 @@ const SubscriptionCard = ({
                                     ) : null}
                                     <Text className="sub-cancel-text">
                                         {isCancelled
-                                            ? "Cancelled"
+                                            ? t.card.cancelled
                                             : isCancelling
-                                                ? "Cancelling..."
-                                                : "Cancel subscription"}
+                                                ? t.card.cancelling
+                                                : t.card.cancelSubscription}
                                     </Text>
                                 </AnimatedPressable>
                             ) : null}

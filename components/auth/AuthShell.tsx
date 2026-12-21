@@ -1,5 +1,6 @@
 import { MotionFadeIn } from "@/components/motion/MotionPrimitives";
 import { colors, shadows } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Ionicons } from "@expo/vector-icons";
 import { styled } from "nativewind";
 import type { ReactNode } from "react";
@@ -21,8 +22,16 @@ export function AuthShell({
     subtitle,
     emailPill,
     children,
-    trustCopy = Platform.OS === "web" ? undefined : "Protected with encrypted session storage",
+    trustCopy,
 }: AuthShellProps) {
+    const { t } = useLanguage();
+    const resolvedTrustCopy =
+        trustCopy !== undefined
+            ? trustCopy
+            : Platform.OS === "web"
+                ? undefined
+                : t.auth.trustCopy;
+
     return (
         <SafeAreaView className="auth-safe-area" edges={["top", "bottom"]}>
             <KeyboardAvoidingView
@@ -44,7 +53,7 @@ export function AuthShell({
                                 </View>
                                 <View>
                                     <Text className="auth-wordmark">Recurly</Text>
-                                    <Text className="auth-wordmark-sub">Smart Billing</Text>
+                                    <Text className="auth-wordmark-sub">{t.auth.smartBilling}</Text>
                                 </View>
                             </View>
 
@@ -67,7 +76,7 @@ export function AuthShell({
                         </View>
                     </MotionFadeIn>
 
-                    {trustCopy ? (
+                    {resolvedTrustCopy ? (
                         <MotionFadeIn delay={130} distance={8}>
                             <View className="auth-trust-row">
                                 <Ionicons
@@ -75,7 +84,7 @@ export function AuthShell({
                                     size={15}
                                     color={colors.mutedForeground}
                                 />
-                                <Text className="auth-trust-text">{trustCopy}</Text>
+                                <Text className="auth-trust-text">{resolvedTrustCopy}</Text>
                             </View>
                         </MotionFadeIn>
                     ) : null}

@@ -1,5 +1,6 @@
 import { AnimatedPressable } from "@/components/motion/MotionPrimitives";
 import { shadows } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { formatCurrency } from "@/lib/utils";
 import { clsx } from "clsx";
 import { Image, Text, View } from "react-native";
@@ -12,9 +13,14 @@ const UpComingSubscriptionCard = ({
     daysLeft,
     onPress,
 }: UpcomingSubscription) => {
+    const { t } = useLanguage();
     const isUrgent = daysLeft <= 2;
     const badgeLabel =
-        daysLeft > 1 ? `${daysLeft}d left` : daysLeft === 1 ? "Tomorrow" : "Today";
+        daysLeft > 1
+            ? t.upcoming.daysLeft(daysLeft)
+            : daysLeft === 1
+                ? t.upcoming.tomorrow
+                : t.upcoming.today;
 
     return (
         <AnimatedPressable

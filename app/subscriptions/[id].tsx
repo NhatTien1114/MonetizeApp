@@ -7,6 +7,7 @@ import {
 } from "@/components/motion/MotionPrimitives";
 import { SubscriptionFormModal } from "@/components/SubscriptionFormModal";
 import { colors, shadows } from "@/constants/theme";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useSubscriptions } from "@/contexts/SubscriptionsContext";
 import {
     ApiError,
@@ -15,8 +16,12 @@ import {
     type SubscriptionUpdatePayload,
 } from "@/lib/api";
 import {
+    translateBilling,
+    translateCategory,
+    translateStatus,
+} from "@/lib/i18n";
+import {
     formatCurrency,
-    formatStatusLabel,
     formatSubscriptionDateTime,
     resolveSubscriptionIcon,
 } from "@/lib/utils";
@@ -58,6 +63,7 @@ function DetailRow({ icon, label, value }: DetailRowProps) {
 export default function SubscriptionDetailsScreen() {
     const router = useRouter();
     const { id } = useLocalSearchParams<{ id?: string }>();
+    const { language, t } = useLanguage();
     const {
         subscriptions,
         getById,
@@ -95,16 +101,14 @@ export default function SubscriptionDetailsScreen() {
                 setSubscription(null);
             }
             setError(
-                err instanceof ApiError
-                    ? err.message
-                    : "Unable to load subscription details."
+                err instanceof ApiError ? err.message : t.details.unableToLoad
             );
         } finally {
             if (requestVersionRef.current === version) {
                 setIsLoading(false);
             }
         }
-    }, [id, getById]);
+    }, [id, getById, t.details.unableToLoad]);
 
     useEffect(() => {
         setSubscription(cached);
@@ -126,9 +130,7 @@ export default function SubscriptionDetailsScreen() {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         } catch (err) {
             setError(
-                err instanceof ApiError
-                    ? err.message
-                    : "Unable to update subscription status."
+                err instanceof ApiError ? err.message : t.details.unableToUpdateStatus
             );
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
         } finally {
@@ -147,9 +149,7 @@ export default function SubscriptionDetailsScreen() {
             router.back();
         } catch (err) {
             setError(
-                err instanceof ApiError
-                    ? err.message
-                    : "Unable to delete this subscription right now."
+                err instanceof ApiError ? err.message : t.details.unableToDelete
             );
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
         } finally {
@@ -159,7 +159,7 @@ export default function SubscriptionDetailsScreen() {
 
     const handleDeletePress = () => {
         if (!subscription) return;
-        const message = `Permanently delete ${subscription.name}? This cannot be undone.`;
+        const message = t.details.deleteMessage(subscription.name);
         if (Platform.OS === "web") {
             const confirmed =
                 typeof window !== "undefined" && typeof window.confirm === "function"
@@ -171,10 +171,10 @@ export default function SubscriptionDetailsScreen() {
             return;
         }
 
-        Alert.alert("Delete subscription", message, [
-            { text: "Cancel", style: "cancel" },
+        Alert.alert(t.details.deleteTitle, message, [
+            { text: t.common.cancel, style: "cancel" },
             {
-                text: "Delete",
+                text: t.common.delete,
                 style: "destructive",
                 onPress: () => {
                     void performDelete();
@@ -204,7 +204,7 @@ export default function SubscriptionDetailsScreen() {
                             <Ionicons name="chevron-back" size={20} color={colors.primary} />
                         </AnimatedPressable>
 
-                        <Text className="insights-topbar-title">Subscription</Text>
+                        <Text className="insights-topbar-title">{t.details.title}</Text>
 
                         {subscription ? (
                             <AnimatedPressable
@@ -215,7 +215,9 @@ export default function SubscriptionDetailsScreen() {
                                 accessibilityRole="button"
                                 className="rounded-full border border-border bg-card px-4 py-2.5"
                             >
-                                <Text className="text-xs font-sans-bold text-primary">Edit</Text>
+                                <Text className="text-xs font-sans-bold text-primary">
+                                    {t.common.edit}
+                                </Text>
                             </AnimatedPressable>
                         ) : (
                             <View className="size-12" />
@@ -241,11 +243,11 @@ export default function SubscriptionDetailsScreen() {
                             style={shadows.card}
                         >
                             <Text className="text-base font-sans-bold text-primary">
-                                Subscription not found
+                                {t.details.notFound}
                             </Text>
                             <AuthButton
                                 variant="secondary"
-                                label="Go back"
+                                label={t.common.goBack}
                                 onPress={() => router.back()}
                             />
                         </View>
@@ -293,8 +295,12 @@ export default function SubscriptionDetailsScreen() {
                                             numberOfLines={1}
                                         >
                                             {subscription.plan ||
-                                                subscription.category ||
-                                                "Standard Plan"}
+                                                (subscription.category
+                                                    ? translateCategory(
+                                                          subscription.category,
+                                                          language
+                                                      )
+                                                    : t.details.standardPlan)}
                                         </Text>
                                     </View>
                                 </View>
@@ -308,8 +314,8 @@ export default function SubscriptionDetailsScreen() {
                                     </Text>
                                     <View className="rounded-full bg-background/85 px-3.5 py-1.5">
                                         <Text className="text-xs font-sans-bold text-primary">
-                                            {subscription.billing} ·{" "}
-                                            {formatStatusLabel(subscription.status)}
+                                            {translateBilling(subscription.billing, language)} ·{" "}
+                                            {translateStatus(subscription.status, language)}
                                         </Text>
                                     </View>
                                 </View>
@@ -323,32 +329,40 @@ export default function SubscriptionDetailsScreen() {
                             >
                                 <DetailRow
                                     icon="grid-outline"
-                                    label="Category"
-                                    value={subscription.category || "Uncategorized"}
+                                    label={t.card.category}
+                                    value={translateCategory(subscription.category, language)}
                                 />
                                 <View className="h-px bg-border" />
                                 <DetailRow
                                     icon="card-outline"
-                                    label="Payment method"
-                                    value={subscription.paymentMethod || "Not provided"}
+                                    label={t.details.paymentMethod}
+                                    value={subscription.paymentMethod || t.common.notProvided}
                                 />
                                 <View className="h-px bg-border" />
                                 <DetailRow
                                     icon="calendar-outline"
-                                    label="Started"
-                                    value={formatSubscriptionDateTime(subscription.startDate)}
+                                    label={t.card.started}
+                                    value={
+                                        subscription.startDate
+                                            ? formatSubscriptionDateTime(subscription.startDate)
+                                            : t.common.notProvided
+                                    }
                                 />
                                 <View className="h-px bg-border" />
                                 <DetailRow
                                     icon="refresh-outline"
-                                    label="Next renewal"
-                                    value={formatSubscriptionDateTime(subscription.renewalDate)}
+                                    label={t.details.nextRenewal}
+                                    value={
+                                        subscription.renewalDate
+                                            ? formatSubscriptionDateTime(subscription.renewalDate)
+                                            : t.common.notProvided
+                                    }
                                 />
                                 <View className="h-px bg-border" />
                                 <DetailRow
                                     icon="pulse-outline"
-                                    label="Status"
-                                    value={formatStatusLabel(subscription.status)}
+                                    label={t.card.status}
+                                    value={translateStatus(subscription.status, language)}
                                 />
                             </View>
                         </MotionFadeIn>
@@ -358,16 +372,16 @@ export default function SubscriptionDetailsScreen() {
                                 {subscription.status === "active" ? (
                                     <AuthButton
                                         variant="secondary"
-                                        label="Pause subscription"
-                                        loadingLabel="Pausing..."
+                                        label={t.details.pauseSubscription}
+                                        loadingLabel={t.details.pausing}
                                         onPress={() => void handleStatusChange("paused")}
                                         loading={isBusy}
                                         disabled={isLoading}
                                     />
                                 ) : (
                                     <AuthButton
-                                        label="Resume subscription"
-                                        loadingLabel="Resuming..."
+                                        label={t.details.resumeSubscription}
+                                        loadingLabel={t.details.resuming}
                                         onPress={() => void handleStatusChange("active")}
                                         loading={isBusy}
                                         disabled={isLoading}
@@ -384,14 +398,14 @@ export default function SubscriptionDetailsScreen() {
                                         className="sub-cancel mt-0 rounded-2xl"
                                     >
                                         <Text className="sub-cancel-text">
-                                            Cancel subscription
+                                            {t.details.cancelSubscription}
                                         </Text>
                                     </AnimatedPressable>
                                 ) : null}
 
                                 <AuthButton
                                     variant="ghost"
-                                    label="Delete subscription permanently"
+                                    label={t.details.deletePermanently}
                                     onPress={handleDeletePress}
                                     disabled={isBusy || isLoading}
                                 />

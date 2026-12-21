@@ -4,6 +4,7 @@ import { AuthInput, type AuthInputRef } from "@/components/auth/AuthInput";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { CodeInput } from "@/components/auth/CodeInput";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
     type AuthFieldErrors,
     extractSignUpErrors,
@@ -27,6 +28,7 @@ type SignUpStep = "details" | "verify_email";
 
 export default function SignUpScreen() {
     const router = useRouter();
+    const { t } = useLanguage();
     const { signUp, errors: clerkErrors, fetchStatus } = useSignUp();
 
     const passwordInputRef = useRef<AuthInputRef>(null);
@@ -168,7 +170,7 @@ export default function SignUpScreen() {
                 setResendCooldown(RESEND_COOLDOWN_SECONDS);
                 setBanner({
                     variant: "info",
-                    message: "We sent a 6-digit verification code to your inbox.",
+                    message: t.auth.messages.signUpCodeSent,
                 });
                 setStep("verify_email");
                 triggerFeedback("success");
@@ -287,7 +289,7 @@ export default function SignUpScreen() {
             setResendCooldown(RESEND_COOLDOWN_SECONDS);
             setBanner({
                 variant: "success",
-                message: `A new 6-digit code was sent to ${normalizeEmail(email)}.`,
+                message: t.auth.messages.signUpResentTo(normalizeEmail(email)),
             });
             triggerFeedback("success");
         } catch (err) {
@@ -317,8 +319,8 @@ export default function SignUpScreen() {
     if (step === "verify_email") {
         return (
             <AuthShell
-                title="Verify your email"
-                subtitle="Enter the 6-digit code we sent to activate your Recurly account"
+                title={t.auth.verifyEmailTitle}
+                subtitle={t.auth.verifyEmailSubtitle}
                 emailPill={normalizeEmail(email)}
             >
                 <View className="auth-form">
@@ -329,14 +331,14 @@ export default function SignUpScreen() {
                     ) : null}
 
                     <CodeInput
-                        label="Verification code"
+                        label={t.auth.verificationCodeLabel}
                         value={code}
                         onChangeText={(nextCode) => {
                             setCode(nextCode);
                             clearFieldError("code");
                         }}
                         error={fieldErrors.code}
-                        helperText="Check your inbox or spam folder — codes expire after 10 minutes"
+                        helperText={t.auth.signUpCodeHelper}
                         editable={!isBusy}
                         onComplete={(completedCode) => {
                             void handleVerifyEmail(completedCode);
@@ -344,8 +346,8 @@ export default function SignUpScreen() {
                     />
 
                     <AuthButton
-                        label="Verify & continue"
-                        loadingLabel="Verifying email..."
+                        label={t.auth.verifyAndContinue}
+                        loadingLabel={t.auth.verifyingEmail}
                         onPress={() => void handleVerifyEmail()}
                         loading={isBusy}
                         disabled={code.length < 6}
@@ -355,10 +357,10 @@ export default function SignUpScreen() {
                         variant="secondary"
                         label={
                             resendCooldown > 0
-                                ? `Resend code in ${resendCooldown}s`
-                                : "Resend verification code"
+                                ? t.auth.resendIn(resendCooldown)
+                                : t.auth.resendVerificationCode
                         }
-                        loadingLabel="Sending new code..."
+                        loadingLabel={t.auth.sendingNewCode}
                         onPress={() => void handleResendCode()}
                         loading={isResending}
                         disabled={isBusy || resendCooldown > 0}
@@ -366,7 +368,7 @@ export default function SignUpScreen() {
 
                     <AuthButton
                         variant="ghost"
-                        label="Use a different email"
+                        label={t.auth.useDifferentEmail}
                         onPress={() => void handleChangeEmail()}
                         disabled={isBusy}
                     />
@@ -377,8 +379,8 @@ export default function SignUpScreen() {
 
     return (
         <AuthShell
-            title="Create your account"
-            subtitle="Track every renewal and keep your recurring spending under control"
+            title={t.auth.signUpTitle}
+            subtitle={t.auth.signUpSubtitle}
         >
             <View className="auth-form">
                 {fieldErrors.form ? (
@@ -388,13 +390,13 @@ export default function SignUpScreen() {
                 ) : null}
 
                 <AuthInput
-                    label="Email"
+                    label={t.auth.emailLabel}
                     value={email}
                     onChangeText={(value) => {
                         setEmail(value);
                         clearFieldError("email");
                     }}
-                    placeholder="Enter your email"
+                    placeholder={t.auth.emailPlaceholder}
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="email-address"
@@ -409,13 +411,13 @@ export default function SignUpScreen() {
                 <View className="gap-2">
                     <AuthInput
                         ref={passwordInputRef}
-                        label="Password"
+                        label={t.auth.passwordLabel}
                         value={password}
                         onChangeText={(value) => {
                             setPassword(value);
                             clearFieldError("password");
                         }}
-                        placeholder="Create a password"
+                        placeholder={t.auth.createPasswordPlaceholder}
                         isPassword
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -431,13 +433,13 @@ export default function SignUpScreen() {
 
                 <AuthInput
                     ref={confirmPasswordInputRef}
-                    label="Confirm password"
+                    label={t.auth.confirmPasswordLabel}
                     value={confirmPassword}
                     onChangeText={(value) => {
                         setConfirmPassword(value);
                         clearFieldError("confirmPassword");
                     }}
-                    placeholder="Re-enter your password"
+                    placeholder={t.auth.confirmPasswordPlaceholder}
                     isPassword
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -450,18 +452,18 @@ export default function SignUpScreen() {
                 />
 
                 <AuthButton
-                    label="Create account"
-                    loadingLabel="Creating account..."
+                    label={t.auth.createAccountButton}
+                    loadingLabel={t.auth.creatingAccount}
                     onPress={() => void handleCreateAccount()}
                     loading={isBusy}
                 />
             </View>
 
             <View className="auth-link-row">
-                <Text className="auth-link-copy">Already have an account?</Text>
+                <Text className="auth-link-copy">{t.auth.alreadyHaveAccount}</Text>
                 <Link href="/(auth)/sign-in" replace asChild>
                     <Text className="auth-link" accessibilityRole="link">
-                        Sign in
+                        {t.auth.signInButton}
                     </Text>
                 </Link>
             </View>

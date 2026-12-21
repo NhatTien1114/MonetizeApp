@@ -1,3 +1,4 @@
+import { useLanguage } from "@/contexts/LanguageContext";
 import { normalizeVerificationCode, VERIFICATION_CODE_LENGTH } from "@/lib/auth";
 import { clsx } from "clsx";
 import { type ComponentRef, useRef, useState } from "react";
@@ -16,7 +17,7 @@ interface CodeInputProps {
 const SLOTS = Array.from({ length: VERIFICATION_CODE_LENGTH }, (_, index) => index);
 
 export function CodeInput({
-    label = "Verification code",
+    label,
     value,
     onChangeText,
     error,
@@ -24,6 +25,8 @@ export function CodeInput({
     editable = true,
     onComplete,
 }: CodeInputProps) {
+    const { t } = useLanguage();
+    const resolvedLabel = label ?? t.auth.verificationCodeLabel;
     const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
     const [focused, setFocused] = useState(false);
 
@@ -41,7 +44,7 @@ export function CodeInput({
 
     return (
         <View className="auth-field">
-            <Text className="auth-label">{label}</Text>
+            <Text className="auth-label">{resolvedLabel}</Text>
 
             <Pressable
                 onPress={() => {
@@ -81,7 +84,7 @@ export function CodeInput({
                     textContentType="oneTimeCode"
                     autoComplete="one-time-code"
                     caretHidden
-                    accessibilityLabel={label}
+                    accessibilityLabel={resolvedLabel}
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     style={{
