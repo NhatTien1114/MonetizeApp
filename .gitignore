@@ -45,3 +45,7 @@ app-example
 /docs/
 
 .env
+
+.agents/
+.claude/skills/
+skills-lock.json
